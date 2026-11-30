@@ -16,6 +16,10 @@
  */
 package org.apache.camel.upgrade;
 
+import java.util.List;
+
+import org.apache.camel.upgrade.camel418_6.FlagEndpointUri;
+import org.apache.camel.upgrade.camel418_6.FlagTypeOrMethodUse;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
@@ -23,6 +27,7 @@ import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 import org.openrewrite.test.TypeValidation;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.java.Assertions.mavenProject;
 import static org.openrewrite.xml.Assertions.xml;
@@ -42,7 +47,7 @@ public class CamelUpdate418_6Test implements RewriteTest {
     private static final String REDIS_COMMENT = " CAMEL-27225: since Camel 4.18.6, 4.22.3 and 4.24.0 this repository stores exchanges in Java serialization, read through its deserializationFilter, and does not read the entries stored by older versions: complete the aggregations before upgrading, or set its codec to the one the old entries were written with (the codec of the Redisson client, by default new org.redisson.codec.Kryo5Codec()) until they are gone.";
     private static final String NETTY_COMMENT = " CAMEL-26587: since Camel 4.18.6, 4.22.3 and 4.24.0 this method no longer unmarshals a DefaultExchangeHolder: call the overload that takes the NettyEndpoint, whose transferExchange option decides.";
     private static final String DYNAMIC_COMMENT = " CAMEL-27160: since Camel 4.18.6, 4.22.3 and 4.24.0 the options of an endpoint computed per message are bound as literal text: #class: and #property: values are not resolved, and $simple{...} in RAW() is not evaluated. Register a bean and refer to it with #bean:, or use a {{...}} property placeholder.";
-    private static final String WHATSAPP_COMMENT = " CAMEL-26281: since Camel 4.18.6, 4.22.3 and 4.24.0 a whatsapp webhook verifies the X-Hub-Signature-256 of every event with webhookSecret and fails to start without it: set webhookSecret to the app secret (here or on the component), or webhookVerification=false to accept unverified events.";
+    private static final String WHATSAPP_COMMENT = " CAMEL-26281: since Camel 4.18.6, 4.22.3 and 4.24.0 a whatsapp webhook verifies the X-Hub-Signature-256 of every event with webhookSecret and fails to start without it: set webhookSecret to the app secret, or webhookVerification=false to accept unverified events.";
 
     @Override
     public void defaults(RecipeSpec spec) {
@@ -447,6 +452,61 @@ public class CamelUpdate418_6Test implements RewriteTest {
     }
 
     @Test
+    void pubNubOverrideChannelPrefixedXmlAndMessageSubtype() {
+        rewriteRun(
+                mavenProject("test-pubnub-prefixed",
+                        CamelTestUtil.pomXmlSpec("camel-pubnub", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.support.DefaultMessage;
+
+                                public class PubNubMessages {
+                                    void route(DefaultMessage message) {
+                                        message.setHeader("CamelPubNubChannel", "out");
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.support.DefaultMessage;
+
+                                public class PubNubMessages {
+                                    void route(DefaultMessage message) {
+                                        message.setHeader("CamelPubNubOverrideChannel", "out");
+                                    }
+                                }
+                                """
+                        ),
+                        //language=xml
+                        xml(
+                                """
+                                <c:routes xmlns:c="http://camel.apache.org/schema/spring">
+                                    <c:route>
+                                        <c:from uri="pubnub:in"/>
+                                        <c:setHeader name="CamelPubNubChannel">
+                                            <c:constant>out</c:constant>
+                                        </c:setHeader>
+                                        <c:to uri="pubnub:out"/>
+                                    </c:route>
+                                </c:routes>
+                                """,
+                                """
+                                <c:routes xmlns:c="http://camel.apache.org/schema/spring">
+                                    <c:route>
+                                        <c:from uri="pubnub:in"/>
+                                        <c:setHeader name="CamelPubNubOverrideChannel">
+                                            <c:constant>out</c:constant>
+                                        </c:setHeader>
+                                        <c:to uri="pubnub:out"/>
+                                    </c:route>
+                                </c:routes>
+                                """
+                        )
+                )
+        );
+    }
+
+    @Test
     void pubNubOverrideChannelIsIdempotent() {
         rewriteRun(
                 spec -> spec.expectedCyclesThatMakeChanges(CamelTestUtil.isRecipeOverridden() ? 1 : 0),
@@ -834,6 +894,95 @@ public class CamelUpdate418_6Test implements RewriteTest {
     }
 
     @Test
+    void flagRedisAndNettyTyped() {
+        // camel-redis and camel-netty on the parser classpath: the typed matchers run, not the untyped fallback
+        rewriteRun(
+                spec -> spec.parser(CamelTestUtil.parserFromClasspath(CamelTestUtil.CamelVersion.v4_22, "camel-api", "camel-support", "camel-redis", "camel-netty")),
+                mavenProject("test-redis-typed",
+                        CamelTestUtil.pomXmlSpec("camel-redis", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.component.redis.processor.aggregate.RedisAggregationRepository;
+
+                                public class Repositories {
+                                    RedisAggregationRepository orders() {
+                                        return new RedisAggregationRepository("orders", "localhost:6379");
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.component.redis.processor.aggregate.RedisAggregationRepository;
+
+                                public class Repositories {
+                                    RedisAggregationRepository orders() {
+                                        return /*%1$s*/new RedisAggregationRepository("orders", "localhost:6379");
+                                    }
+                                }
+                                """.formatted(REDIS_COMMENT)
+                        )
+                ),
+                mavenProject("test-netty-typed",
+                        CamelTestUtil.pomXmlSpec("camel-netty", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.Exchange;
+                                import org.apache.camel.component.netty.NettyPayloadHelper;
+
+                                public class PayloadReader {
+                                    void read(Exchange exchange, Object payload) {
+                                        NettyPayloadHelper.setIn(exchange, payload);
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.Exchange;
+                                import org.apache.camel.component.netty.NettyPayloadHelper;
+
+                                public class PayloadReader {
+                                    void read(Exchange exchange, Object payload) {
+                                        /*%1$s*/NettyPayloadHelper.setIn(exchange, payload);
+                                    }
+                                }
+                                """.formatted(NETTY_COMMENT)
+                        )
+                )
+        );
+    }
+
+    @Test
+    void flagRedisAggregationRepositoryXmlBean() {
+        rewriteRun(
+                mavenProject("test-redis-xml",
+                        CamelTestUtil.pomXmlSpec("camel-redis", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=xml
+                        xml(
+                                """
+                                <beans xmlns="http://www.springframework.org/schema/beans">
+                                    <bean id="ordersRepository" class="org.apache.camel.component.redis.processor.aggregate.RedisAggregationRepository">
+                                        <constructor-arg value="orders"/>
+                                        <constructor-arg value="localhost:6379"/>
+                                    </bean>
+                                    <bean id="other" class="org.example.OtherRepository"/>
+                                </beans>
+                                """,
+                                """
+                                <beans xmlns="http://www.springframework.org/schema/beans">
+                                    <!--%1$s-->
+                                    <bean id="ordersRepository" class="org.apache.camel.component.redis.processor.aggregate.RedisAggregationRepository">
+                                        <constructor-arg value="orders"/>
+                                        <constructor-arg value="localhost:6379"/>
+                                    </bean>
+                                    <bean id="other" class="org.example.OtherRepository"/>
+                                </beans>
+                                """.formatted(REDIS_COMMENT)
+                        )
+                )
+        );
+    }
+
+    @Test
     void flagDynamicEndpointOptionValuesJava() {
         rewriteRun(
                 mavenProject("test-dynamic",
@@ -1024,6 +1173,77 @@ public class CamelUpdate418_6Test implements RewriteTest {
                         )
                 )
         );
+    }
+
+    @Test
+    void flagWhatsAppWebhookWithoutSecretXml() {
+        rewriteRun(
+                mavenProject("test-whatsapp-xml",
+                        CamelTestUtil.pomXmlSpec("camel-whatsapp", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=xml
+                        xml(
+                                """
+                                <routes xmlns="http://camel.apache.org/schema/spring">
+                                    <route>
+                                        <from uri="webhook:whatsapp:123456?authorizationToken={{token}}"/>
+                                        <to uri="direct:events"/>
+                                    </route>
+                                    <route>
+                                        <from uri="webhook:whatsapp:654321?authorizationToken={{token}}&amp;webhookSecret={{secret}}"/>
+                                        <to uri="direct:events"/>
+                                    </route>
+                                    <route>
+                                        <from uri="webhook:whatsapp:222222?authorizationToken={{token}}&amp;webhookVerification=false"/>
+                                        <to uri="direct:events"/>
+                                    </route>
+                                </routes>
+                                """,
+                                """
+                                <routes xmlns="http://camel.apache.org/schema/spring">
+                                    <route>
+                                        <!--%1$s-->
+                                        <from uri="webhook:whatsapp:123456?authorizationToken={{token}}"/>
+                                        <to uri="direct:events"/>
+                                    </route>
+                                    <route>
+                                        <from uri="webhook:whatsapp:654321?authorizationToken={{token}}&amp;webhookSecret={{secret}}"/>
+                                        <to uri="direct:events"/>
+                                    </route>
+                                    <route>
+                                        <from uri="webhook:whatsapp:222222?authorizationToken={{token}}&amp;webhookVerification=false"/>
+                                        <to uri="direct:events"/>
+                                    </route>
+                                </routes>
+                                """.formatted(WHATSAPP_COMMENT)
+                        )
+                )
+        );
+    }
+
+    @Test
+    void flagOptionsAreValidated() {
+        FlagTypeOrMethodUse typed = new FlagTypeOrMethodUse();
+        typed.setFullyQualifiedTypeName("org.example.Repository");
+        typed.setComment(" CAMEL-12345: review this repository.");
+        assertTrue(typed.validate().isValid());
+
+        typed.setComment(" review this repository.");
+        assertTrue(typed.validate().isInvalid(), "comment without a JIRA key");
+
+        FlagTypeOrMethodUse method = new FlagTypeOrMethodUse();
+        method.setMethodPattern("org.example.Helper#setIn(org.apache.camel.Exchange, java.lang.Object)");
+        method.setComment(" CAMEL-12345: review this call.");
+        assertTrue(method.validate().isInvalid(), "Type#method pattern");
+
+        FlagTypeOrMethodUse neither = new FlagTypeOrMethodUse();
+        neither.setComment(" CAMEL-12345: review this.");
+        assertTrue(neither.validate().isInvalid(), "neither a type nor a method");
+
+        FlagEndpointUri uri = new FlagEndpointUri();
+        uri.setEips(List.of("toD"));
+        uri.setUriPattern("#class:");
+        uri.setComment("review this uri");
+        assertTrue(uri.validate().isInvalid(), "comment without a JIRA key");
     }
 
     @Test

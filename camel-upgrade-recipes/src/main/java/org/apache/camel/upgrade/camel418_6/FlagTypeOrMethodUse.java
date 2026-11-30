@@ -27,6 +27,7 @@ import org.openrewrite.Option;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
+import org.openrewrite.Validated;
 import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
@@ -86,6 +87,16 @@ public class FlagTypeOrMethodUse extends Recipe {
     public String getDescription() {
         return "Adds a review comment where Java code instantiates the type or calls the method, and where an XML or "
                + "YAML bean declares the type.";
+    }
+
+    @Override
+    public Validated<Object> validate() {
+        return super.validate().and(ReviewComment.validateComment(comment))
+                .and(Validated.test("fullyQualifiedTypeName", "or methodPattern must be set", fullyQualifiedTypeName,
+                        t -> t != null || methodPattern != null))
+                // matchesUntyped splits the pattern at the space between the type and the method
+                .and(Validated.test("methodPattern", "must separate the type and the method with a space, not '#'",
+                        methodPattern, p -> p == null || (p.trim().indexOf(' ') > 0 && !p.contains("#"))));
     }
 
     @Override

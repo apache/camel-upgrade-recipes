@@ -154,8 +154,9 @@ public class RenameHeaderWhenSet extends Recipe {
         @Override
         public TreeVisitor<?, ExecutionContext> getVisitor() {
             return RecipesUtil.newVisitor(new AbstractCamelJavaVisitor() {
-                private final String MESSAGE_SET_HEADER = "org.apache.camel.Message setHeader(String, Object)";
-                // matchOverrides=true: the DSL method is invoked on ProcessorDefinition subtypes (RouteDefinition, ...)
+                // matchOverrides=true: the methods are invoked on subtypes (DefaultMessage, RouteDefinition, ...)
+                private final MethodMatcher messageSetHeader
+                        = new MethodMatcher("org.apache.camel.Message setHeader(String, Object)", true);
                 private final MethodMatcher dslSetHeader
                         = new MethodMatcher("org.apache.camel.model.ProcessorDefinition setHeader(String, ..)", true);
                 private final MethodMatcher builderMethod = options.oldHeaderNameBuilderMethod == null
@@ -165,7 +166,7 @@ public class RenameHeaderWhenSet extends Recipe {
                 protected J.MethodInvocation doVisitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                     J.MethodInvocation mi = super.doVisitMethodInvocation(method, ctx);
                     if (mi.getArguments().isEmpty()
-                        || !(getMethodMatcher(MESSAGE_SET_HEADER).matches(mi) || dslSetHeader.matches(mi))) {
+                        || !(messageSetHeader.matches(mi) || dslSetHeader.matches(mi))) {
                         return mi;
                     }
                     Expression renamed = rename(mi.getArguments().get(0));
@@ -219,7 +220,7 @@ public class RenameHeaderWhenSet extends Recipe {
                 @Override
                 public Xml.Tag doVisitTag(Xml.Tag tag, ExecutionContext ctx) {
                     Xml.Tag t = super.doVisitTag(tag, ctx);
-                    if (!"setHeader".equals(t.getName())) {
+                    if (!"setHeader".equals(ReviewComment.localName(t))) {
                         return t;
                     }
                     return t.withAttributes(ListUtils.map(t.getAttributes(), attr ->

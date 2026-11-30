@@ -272,7 +272,7 @@ displayName: Flag the option values of dynamic endpoints that are now bound as l
 description: >-
   CAMEL-27160 (4.18.6, 4.22.3 and 4.24.0): the options of an endpoint that toD, enrich, pollEnrich, wireTap,
   recipientList, routingSlip or dynamicRouter compute per message are bound as literal text: a #class: or #property:
-  value is not resolved, and a $simpleEllipsis in RAW() is not evaluated. The replacement (a registered bean referred to
+  value is not resolved, and a $simple{...} in RAW() is not evaluated. The replacement (a registered bean referred to
   with #bean:, or a property placeholder) depends on the application, so this adds a review comment where such a
   value is written in the uri of one of these EIPs.
 recipeList:
@@ -289,7 +289,7 @@ description: >-
   CAMEL-26281 (4.18.6, 4.22.3 and 4.24.0): a whatsapp webhook now verifies the X-Hub-Signature-256 signature of every
   event with webhookSecret, and a webhook route without it fails to start. The secret is the app secret of the
   deployment, so this adds a review comment to a webhook:whatsapp: consumer whose uri or parameters set neither a
-  non-empty webhookSecret nor webhookVerification=false (they may also be set on the component).
+  non-empty webhookSecret nor webhookVerification=false.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.camel
@@ -298,5 +298,5 @@ recipeList:
   - org.apache.camel.upgrade.camel418_6.FlagEndpointUri:
       eips: [from]
       uriPattern: 'webhook:whatsapp:'
-      unlessPattern: '(?:^|[?&])(?:webhookSecret|webhook-secret)=[^&\s]|(?:^|[?&])(?:webhookVerification|webhook-verification)=false'
-      comment: " CAMEL-26281: since Camel 4.18.6, 4.22.3 and 4.24.0 a whatsapp webhook verifies the X-Hub-Signature-256 of every event with webhookSecret and fails to start without it: set webhookSecret to the app secret (here or on the component), or webhookVerification=false to accept unverified events."
+      unlessPattern: '(?:^|[?&]|&amp;)(?:webhookSecret|webhook-secret)=[^&\s]|(?:^|[?&]|&amp;)(?:webhookVerification|webhook-verification)=false'
+      comment: " CAMEL-26281: since Camel 4.18.6, 4.22.3 and 4.24.0 a whatsapp webhook verifies the X-Hub-Signature-256 of every event with webhookSecret and fails to start without it: set webhookSecret to the app secret, or webhookVerification=false to accept unverified events."

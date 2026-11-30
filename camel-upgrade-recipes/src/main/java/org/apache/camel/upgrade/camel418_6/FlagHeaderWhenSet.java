@@ -29,6 +29,7 @@ import org.openrewrite.Option;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
+import org.openrewrite.Validated;
 import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.tree.Expression;
@@ -94,6 +95,11 @@ public class FlagHeaderWhenSet extends Recipe {
     public String getDescription() {
         return "Adds a review comment where setHeader of the Java, XML and YAML DSLs or Message.setHeader sets one of "
                + "the given headers.";
+    }
+
+    @Override
+    public Validated<Object> validate() {
+        return super.validate().and(ReviewComment.validateComment(comment));
     }
 
     @Override

@@ -30,6 +30,7 @@ import org.openrewrite.Option;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
+import org.openrewrite.Validated;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JContainer;
@@ -103,6 +104,11 @@ public class FlagEndpointUri extends Recipe {
     public String getDescription() {
         return "Adds a review comment where an endpoint uri written in one of the given EIPs of the Java, XML or YAML "
                + "DSL matches a pattern, unless another pattern is found in the same EIP.";
+    }
+
+    @Override
+    public Validated<Object> validate() {
+        return super.validate().and(ReviewComment.validateComment(comment));
     }
 
     @Override

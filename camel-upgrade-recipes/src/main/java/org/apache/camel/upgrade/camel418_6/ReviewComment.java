@@ -27,6 +27,7 @@ import org.apache.camel.upgrade.AbstractCamelYamlVisitor;
 import org.apache.camel.upgrade.RecipesUtil;
 import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
+import org.openrewrite.Validated;
 import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.Space;
@@ -51,6 +52,12 @@ final class ReviewComment {
         String trimmed = text.trim();
         int colon = trimmed.indexOf(':');
         return colon > 0 ? trimmed.substring(0, colon) : trimmed;
+    }
+
+    /** Checks that a comment text starts with its JIRA key and a colon, which {@link #key} relies on. */
+    static Validated<String> validateComment(String comment) {
+        return Validated.test("comment", "must start with the JIRA key and a colon, for example ' CAMEL-12345: ...'",
+                comment, c -> c == null || c.trim().matches("(?s)[A-Z][A-Z0-9]*-\\d+:.*"));
     }
 
     /** The name of an XML tag without its namespace prefix ({@code toD} for {@code <c:toD>}). */

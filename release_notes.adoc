@@ -274,10 +274,10 @@ Patch recipes for Camel 4.18.6 (`camel418_6.CamelMigrationRecipe`). The backport
 
 | https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-whatsapp---webhook-events-are-verified-by-default[camel-whatsapp: webhook events are verified by default] (CAMEL-26281)
 | ⚠️ Partial
-| `camel418_6.flagWhatsAppWebhookWithoutSecret`: a review comment at a `webhook:whatsapp:` consumer whose uri (or YAML `parameters`) sets neither `webhookSecret` nor `webhookVerification=false`, gated on `camel-whatsapp`; the options may also be set on the component.
+| `camel418_6.flagWhatsAppWebhookWithoutSecret`: a review comment at a `webhook:whatsapp:` consumer whose uri (or YAML `parameters`) sets neither `webhookSecret` nor `webhookVerification=false`, gated on `camel-whatsapp`.
 |===
 
-NOTE: At the time of writing Camel 4.18.6 was not on Maven Central yet; the tests that resolve 4.18.6 artifacts were run against the staging repositories of the vote (`orgapachecamel-2094`, `orgapachecamel-2095`).
+NOTE: At the time these recipes were written, Camel 4.18.6 was not on Maven Central yet; the tests that resolve 4.18.6 artifacts were run against the staging repositories of the vote (`orgapachecamel-2094`, `orgapachecamel-2095`).
 
 == 4.22.2
 

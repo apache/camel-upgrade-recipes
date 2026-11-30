@@ -709,7 +709,21 @@
                                     <outputDirectory>${rewrite-tmp-classpath}</outputDirectory>
                                 </artifactItem>
 
-                                <!-- PubNubConstants.CHANNEL for the set-only header rename tests (4.22.3) -->
+                                <!-- RedisAggregationRepository and NettyPayloadHelper for the typed flag tests (4.18.6) -->
+                                <artifactItem>
+                                    <groupId>org.apache.camel</groupId>
+                                    <artifactId>camel-redis</artifactId>
+                                    <version>${camel4.18-version}</version>
+                                    <outputDirectory>${rewrite-tmp-classpath}</outputDirectory>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>org.apache.camel</groupId>
+                                    <artifactId>camel-netty</artifactId>
+                                    <version>${camel4.18-version}</version>
+                                    <outputDirectory>${rewrite-tmp-classpath}</outputDirectory>
+                                </artifactItem>
+
+                                <!-- PubNubConstants.CHANNEL for the set-only header rename tests (4.18.6) -->
                                 <artifactItem>
                                     <groupId>org.apache.camel</groupId>
                                     <artifactId>camel-pubnub</artifactId>
