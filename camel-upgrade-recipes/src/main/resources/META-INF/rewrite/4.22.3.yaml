@@ -39,3 +39,9 @@ recipeList:
   ## inherited from patch recipes: these changes also ship in 4.18.6
   - org.apache.camel.upgrade.camel418_6.upgradeOpenstackSwiftHeaders
   - org.apache.camel.upgrade.camel418_6.upgradePubNubOverrideChannel
+  - org.apache.camel.upgrade.camel418_6.flagJaxbPartClassHeaders
+  - org.apache.camel.upgrade.camel418_6.flagSmppCredentialHeaders
+  - org.apache.camel.upgrade.camel418_6.flagRedisAggregationRepository
+  - org.apache.camel.upgrade.camel418_6.flagNettyPayloadHelperWithoutEndpoint
+  - org.apache.camel.upgrade.camel418_6.flagDynamicEndpointOptionValues
+  - org.apache.camel.upgrade.camel418_6.flagWhatsAppWebhookWithoutSecret

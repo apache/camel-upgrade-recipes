@@ -199,7 +199,7 @@ NOTE: At the time these recipes were written, Camel 4.23.0 had not yet been rele
 
 === Summary
 
-Patch recipes for Camel 4.22.3 (`camel422_3.CamelMigrationRecipe`), chained by the 4.22 LTS aggregates and by `camel424.CamelMigrationRecipe` (Camel 4.23.0 does not have these changes). Both changes also ship in 4.18.6, so their recipes live in `camel418_6` and the 4.22.3 chain references them. The backports keep their upgrade guide notes on `main`, so the recipes are triaged from the 4.22.3 section on `main` and checked against the code at the `camel-4.22.3` tag: not every item of that section is in 4.22.3 (for example the Undertow EE servlet change).
+Patch recipes for Camel 4.22.3 (`camel422_3.CamelMigrationRecipe`), chained by the 4.22 LTS aggregates and by `camel424.CamelMigrationRecipe` (Camel 4.23.0 does not have these changes). All of them also ship in 4.18.6, so their recipes live in `camel418_6` and the 4.22.3 chain references them. The backports keep their upgrade guide notes on `main`, so the recipes are triaged from the 4.22.3 section on `main` and checked against the code at the `camel-4.22.3` tag: not every item of that section is in 4.22.3 (for example the Undertow EE servlet change).
 
 === Migration coverage
 
@@ -215,9 +215,13 @@ Patch recipes for Camel 4.22.3 (`camel422_3.CamelMigrationRecipe`), chained by t
 | ⚠️ Partial
 | Inherited from the 4.18.6 patch recipe `camel418_6.upgradePubNubOverrideChannel`; see <<4.18.6>>.
 
+| https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_22.adoc#upgrading-from-4222-to-4223[camel-jaxb, camel-smpp, camel-redis, camel-netty, camel-core dynamic endpoints, camel-whatsapp]
+| ⚠️ Partial
+| Inherited from the 4.18.6 patch recipes `camel418_6.flag*`, as the same changes ship in 4.22.3; see <<4.18.6>>.
+
 | https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_22.adoc#upgrading-from-4222-to-4223[Other 4.22.3 changes]
 | ❌ None
-| Behaviour or secure-default changes, see the guide. netty `NettyPayloadHelper.setIn/setOut`: the new overloads need the `NettyEndpoint`, manual.
+| Behaviour or secure-default changes, see the guide.
 |===
 
 NOTE: Camel 4.23.0 does not have the openstack change: an upgrade from 4.22.3 to 4.23.0 brings back the `X-*` Swift header names on the Camel side. The recipes cannot undo a rename; 4.24.0 has the `CamelOpenstackSwift*` names again.
@@ -249,6 +253,30 @@ Patch recipes for Camel 4.18.6 (`camel418_6.CamelMigrationRecipe`). The backport
 | https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-cxf-camel-cxfrs---the-former-operationname-and-operationnamespace-headers-are-not-sent[camel-cxf, camel-cxfrs: the former `operationName` and `operationNamespace` headers are not sent]
 | ⚠️ Partial
 | The rename to `CamelCxfOperationName` / `CamelCxfOperationNamespace` shipped in 4.18.3 and 4.21.0 without a recipe; 4.18.6 (and 4.22.3, 4.24.0) also filters the former names out of the HTTP headers. New `camel418_3.upgradeCxfHeaders`, chained by `camel418_3` and referenced from `camel421`: the Endpoint DSL builders `cxf().operationName()` / `operationNamespace()` and `cxfrs().operationName()`, and the literal header names in Java header methods, Simple, XML and YAML DSL, gated on `camel-cxf*`. The header names are generic, so the new `camel418_3.RenameHeadersInUnmigratedFiles` renames them only in a file that mentions a `cxf` or `cxfrs` endpoint and does not look migrated already (a new name, `CxfConstants.OPERATION_NAME` / `OPERATION_NAMESPACE`, or `cxfOperationName()` / `cxfOperationNamespace()`): such a file may read an application header named `operationName` on purpose, for example to map it to `CamelCxfOperationName`. Headers set in other files than the cxf route, a file that mixes the constants with literal names, and the selection of the operation of a service with several operations need a review.
+
+| https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-jaxb---the-part-class-and-namespace-headers-are-used-only-when-allowed[camel-jaxb: part class and namespace headers need `allowPartClassFromHeader`] (CAMEL-27052)
+| ⚠️ Partial
+| `camel418_6.flagJaxbPartClassHeaders`: a review comment where a route sets `CamelJaxbPartClass` or `CamelJaxbPartNamespace` (`setHeader` in Java, XML and YAML, `Message.setHeader`, `JaxbConstants`), gated on `camel-jaxb`. Enabling the option would undo the reason of the change, so it is not set automatically.
+
+| https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-smpp---the-system-id-and-password-headers-need-the-allowsystemidandpasswordfromheaders-option[camel-smpp: system id and password headers need `allowSystemIdAndPasswordFromHeaders`] (CAMEL-27227)
+| ⚠️ Partial
+| `camel418_6.flagSmppCredentialHeaders`: a review comment where a route sets `CamelSmppSystemId` or `CamelSmppPassword` (also `SmppConstants`), gated on `camel-smpp`. The producer used them only with `lazySessionCreation=true` and both headers set.
+
+| https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-redis---redisaggregationrepository-stores-exchanges-in-java-serialization-read-through-a-deserialization-filter[camel-redis: `RedisAggregationRepository` storage format] (CAMEL-27225)
+| ⚠️ Partial
+| `camel418_6.flagRedisAggregationRepository`: a review comment where Java code creates the repository, at a `<bean class>` / `<bean type>` and at a YAML DSL bean `type`, gated on `camel-redis`. Whether to drain it, or to keep the codec the old entries were written with for a while, depends on the deployment.
+
+| https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-netty---transferexchange-requires-explicit-endpoint-configuration[camel-netty: `NettyPayloadHelper.setIn/setOut` without an endpoint] (CAMEL-26587)
+| ⚠️ Partial
+| `camel418_6.flagNettyPayloadHelperWithoutEndpoint`: a review comment at the calls of the deprecated two-argument methods, gated on `camel-netty*`.
+
+| https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-core---option-values-of-a-dynamic-endpoint-are-bound-as-literal-text[camel-core: option values of a dynamic endpoint are bound as literal text] (CAMEL-27160)
+| ⚠️ Partial
+| `camel418_6.flagDynamicEndpointOptionValues`: a review comment where the uri written in `toD`, `enrich`, `pollEnrich`, `wireTap`, `recipientList`, `routingSlip` or `dynamicRouter` (Java, XML and YAML DSL, including the YAML `parameters`) has a `#class:` or `#property:` option value or a `$simple{...}` in `RAW()`. A uri built by code is not seen.
+
+| https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-whatsapp---webhook-events-are-verified-by-default[camel-whatsapp: webhook events are verified by default] (CAMEL-26281)
+| ⚠️ Partial
+| `camel418_6.flagWhatsAppWebhookWithoutSecret`: a review comment at a `webhook:whatsapp:` consumer whose uri (or YAML `parameters`) sets neither `webhookSecret` nor `webhookVerification=false`, gated on `camel-whatsapp`; the options may also be set on the component.
 |===
 
 NOTE: At the time of writing Camel 4.18.6 was not on Maven Central yet; the tests that resolve 4.18.6 artifacts were run against the staging repositories of the vote (`orgapachecamel-2094`, `orgapachecamel-2095`).

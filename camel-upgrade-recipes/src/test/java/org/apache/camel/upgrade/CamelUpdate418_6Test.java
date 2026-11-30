@@ -37,6 +37,13 @@ import static org.openrewrite.yaml.Assertions.yaml;
  */
 public class CamelUpdate418_6Test implements RewriteTest {
 
+    private static final String JAXB_COMMENT = " CAMEL-27052: since Camel 4.18.6, 4.22.3 and 4.24.0 the JAXB data format ignores this header unless its allowPartClassFromHeader option is true (xml.in/xml.out.allowPartClassFromHeader with REST binding); otherwise its partClass and partNamespace apply.";
+    private static final String SMPP_COMMENT = " CAMEL-27227: since Camel 4.18.6, 4.22.3 and 4.24.0 the smpp producer connects with its systemId and password options and ignores this header, which it used only with lazySessionCreation=true and both CamelSmppSystemId and CamelSmppPassword set, unless allowSystemIdAndPasswordFromHeaders=true is set on the endpoint or the component.";
+    private static final String REDIS_COMMENT = " CAMEL-27225: since Camel 4.18.6, 4.22.3 and 4.24.0 this repository stores exchanges in Java serialization, read through its deserializationFilter, and does not read the entries stored by older versions: complete the aggregations before upgrading, or set its codec to the one the old entries were written with (the codec of the Redisson client, by default new org.redisson.codec.Kryo5Codec()) until they are gone.";
+    private static final String NETTY_COMMENT = " CAMEL-26587: since Camel 4.18.6, 4.22.3 and 4.24.0 this method no longer unmarshals a DefaultExchangeHolder: call the overload that takes the NettyEndpoint, whose transferExchange option decides.";
+    private static final String DYNAMIC_COMMENT = " CAMEL-27160: since Camel 4.18.6, 4.22.3 and 4.24.0 the options of an endpoint computed per message are bound as literal text: #class: and #property: values are not resolved, and $simple{...} in RAW() is not evaluated. Register a bean and refer to it with #bean:, or use a {{...}} property placeholder.";
+    private static final String WHATSAPP_COMMENT = " CAMEL-26281: since Camel 4.18.6, 4.22.3 and 4.24.0 a whatsapp webhook verifies the X-Hub-Signature-256 of every event with webhookSecret and fails to start without it: set webhookSecret to the app secret (here or on the component), or webhookVerification=false to accept unverified events.";
+
     @Override
     public void defaults(RecipeSpec spec) {
         CamelTestUtil.recipe(spec, CamelTestUtil.CamelVersion.v4_18_6)
@@ -561,6 +568,585 @@ public class CamelUpdate418_6Test implements RewriteTest {
                                 public class KeyMaterial {
                                     private KyberParameterSpec kyber = KyberParameterSpec.kyber768;
                                 }
+                                """
+                        )
+                )
+        );
+    }
+
+    @Test
+    void flagJaxbPartClassHeadersJava() {
+        rewriteRun(
+                mavenProject("test-jaxb",
+                        CamelTestUtil.pomXmlSpec("camel-jaxb", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+                                import org.apache.camel.converter.jaxb.JaxbConstants;
+
+                                public class JaxbRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("direct:marshal")
+                                            .setHeader("CamelJaxbPartClass", constant("com.example.Order"))
+                                            .setHeader(JaxbConstants.JAXB_PART_NAMESPACE, constant("{urn:orders}order"))
+                                            .log("part class ${header.CamelJaxbPartClass}")
+                                            .marshal().jaxb("com.example");
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+                                import org.apache.camel.converter.jaxb.JaxbConstants;
+
+                                public class JaxbRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("direct:marshal")
+                                            .setHeader(/*%1$s*/"CamelJaxbPartClass", constant("com.example.Order"))
+                                            .setHeader(/*%1$s*/JaxbConstants.JAXB_PART_NAMESPACE, constant("{urn:orders}order"))
+                                            .log("part class ${header.CamelJaxbPartClass}")
+                                            .marshal().jaxb("com.example");
+                                    }
+                                }
+                                """.formatted(JAXB_COMMENT)
+                        )
+                )
+        );
+    }
+
+    @Test
+    void flagJaxbPartClassHeadersXmlAndYaml() {
+        rewriteRun(
+                mavenProject("test-jaxb-dsl",
+                        CamelTestUtil.pomXmlSpec("camel-jaxb", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=xml
+                        xml(
+                                """
+                                <route xmlns="http://camel.apache.org/schema/spring">
+                                    <from uri="direct:marshal"/>
+                                    <setHeader name="CamelJaxbPartClass">
+                                        <constant>com.example.Order</constant>
+                                    </setHeader>
+                                    <to uri="mock:out"/>
+                                </route>
+                                """,
+                                """
+                                <route xmlns="http://camel.apache.org/schema/spring">
+                                    <from uri="direct:marshal"/>
+                                    <!--%1$s-->
+                                    <setHeader name="CamelJaxbPartClass">
+                                        <constant>com.example.Order</constant>
+                                    </setHeader>
+                                    <to uri="mock:out"/>
+                                </route>
+                                """.formatted(JAXB_COMMENT)
+                        ),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:marshal"
+                                      steps:
+                                        - setHeader:
+                                            constant: "com.example.Order"
+                                            name: CamelJaxbPartClass
+                                        - to:
+                                            uri: "mock:out"
+                                """,
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:marshal"
+                                      steps:
+                                        - setHeader:
+                                            constant: "com.example.Order"
+                                            #%1$s
+                                            name: CamelJaxbPartClass
+                                        - to:
+                                            uri: "mock:out"
+                                """.formatted(JAXB_COMMENT)
+                        )
+                )
+        );
+    }
+
+    @Test
+    void flagSmppCredentialHeaders() {
+        rewriteRun(
+                mavenProject("test-smpp",
+                        CamelTestUtil.pomXmlSpec("camel-smpp", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+                                import org.apache.camel.component.smpp.SmppConstants;
+
+                                public class SmppRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("direct:sms")
+                                            .setHeader(SmppConstants.SYSTEM_ID, simple("${header.tenantId}"))
+                                            .process(exchange -> exchange.getIn().setHeader("CamelSmppPassword", "secret"))
+                                            .setHeader(SmppConstants.DEST_ADDR, constant("12345"))
+                                            .to("smpp://smsc?lazySessionCreation=true");
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+                                import org.apache.camel.component.smpp.SmppConstants;
+
+                                public class SmppRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("direct:sms")
+                                            .setHeader(/*%1$s*/SmppConstants.SYSTEM_ID, simple("${header.tenantId}"))
+                                            .process(exchange -> exchange.getIn().setHeader(/*%1$s*/"CamelSmppPassword", "secret"))
+                                            .setHeader(SmppConstants.DEST_ADDR, constant("12345"))
+                                            .to("smpp://smsc?lazySessionCreation=true");
+                                    }
+                                }
+                                """.formatted(SMPP_COMMENT)
+                        )
+                )
+        );
+    }
+
+    @Test
+    void flagRedisAggregationRepository() {
+        rewriteRun(
+                mavenProject("test-redis",
+                        CamelTestUtil.pomXmlSpec("camel-redis", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+                                import org.apache.camel.component.redis.processor.aggregate.RedisAggregationRepository;
+
+                                public class AggregateRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        RedisAggregationRepository repository = new RedisAggregationRepository("orders", "localhost:6379");
+                                        from("direct:in")
+                                            .aggregate(header("orderId"), (oldExchange, newExchange) -> newExchange)
+                                                .aggregationRepository(repository)
+                                                .completionSize(3)
+                                            .to("mock:out");
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+                                import org.apache.camel.component.redis.processor.aggregate.RedisAggregationRepository;
+
+                                public class AggregateRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        RedisAggregationRepository repository = /*%1$s*/new RedisAggregationRepository("orders", "localhost:6379");
+                                        from("direct:in")
+                                            .aggregate(header("orderId"), (oldExchange, newExchange) -> newExchange)
+                                                .aggregationRepository(repository)
+                                                .completionSize(3)
+                                            .to("mock:out");
+                                    }
+                                }
+                                """.formatted(REDIS_COMMENT)
+                        ),
+                        //language=yaml
+                        yaml(
+                                """
+                                - beans:
+                                    - name: ordersRepository
+                                      type: org.apache.camel.component.redis.processor.aggregate.RedisAggregationRepository
+                                      constructors:
+                                        "0": orders
+                                        "1": "localhost:6379"
+                                """,
+                                """
+                                - beans:
+                                    - name: ordersRepository
+                                      #%1$s
+                                      type: org.apache.camel.component.redis.processor.aggregate.RedisAggregationRepository
+                                      constructors:
+                                        "0": orders
+                                        "1": "localhost:6379"
+                                """.formatted(REDIS_COMMENT)
+                        )
+                )
+        );
+    }
+
+    @Test
+    void flagNettyPayloadHelperWithoutEndpoint() {
+        rewriteRun(
+                mavenProject("test-netty",
+                        CamelTestUtil.pomXmlSpec("camel-netty", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.Exchange;
+                                import org.apache.camel.component.netty.NettyEndpoint;
+                                import org.apache.camel.component.netty.NettyPayloadHelper;
+
+                                import static org.apache.camel.component.netty.NettyPayloadHelper.setOut;
+
+                                public class PayloadCodec {
+                                    void read(Exchange exchange, Object payload) {
+                                        NettyPayloadHelper.setIn(exchange, payload);
+                                    }
+
+                                    void write(Exchange exchange, Object payload) {
+                                        setOut(exchange, payload);
+                                    }
+
+                                    void reply(NettyEndpoint endpoint, Exchange exchange, Object payload) {
+                                        NettyPayloadHelper.setOut(endpoint, exchange, payload);
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.Exchange;
+                                import org.apache.camel.component.netty.NettyEndpoint;
+                                import org.apache.camel.component.netty.NettyPayloadHelper;
+
+                                import static org.apache.camel.component.netty.NettyPayloadHelper.setOut;
+
+                                public class PayloadCodec {
+                                    void read(Exchange exchange, Object payload) {
+                                        /*%1$s*/NettyPayloadHelper.setIn(exchange, payload);
+                                    }
+
+                                    void write(Exchange exchange, Object payload) {
+                                        /*%1$s*/setOut(exchange, payload);
+                                    }
+
+                                    void reply(NettyEndpoint endpoint, Exchange exchange, Object payload) {
+                                        NettyPayloadHelper.setOut(endpoint, exchange, payload);
+                                    }
+                                }
+                                """.formatted(NETTY_COMMENT)
+                        )
+                )
+        );
+    }
+
+    @Test
+    void flagDynamicEndpointOptionValuesJava() {
+        rewriteRun(
+                mavenProject("test-dynamic",
+                        CamelTestUtil.pomXmlSpec("camel-core", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                public class DynamicRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("direct:audit")
+                                            .to("log:static?exchangeFormatter=#class:com.foo.MyFormatter")
+                                            .toD("log:audit?exchangeFormatter=#class:com.foo.MyFormatter&marker=${header.customer}")
+                                            .toD("log:audit?exchangeFormatter=#bean:myFormatter&marker=${header.customer}")
+                                            .toD("log:out", "log:a?exchangeFormatter=#class:com.foo.NotAUri", "result")
+                                            .enrich(simple("ftp:joe@${header.host}?password=RAW(pre-$simple{env:FTP_PASSWORD})"))
+                                            .enrich("direct:lookup", (original, resource) -> {
+                                                original.getIn().setHeader("next", "log:x?exchangeFormatter=#class:com.foo.Other");
+                                                return original;
+                                            })
+                                            .recipientList(simple("sql:${header.query}?dataSource=#property:ds"));
+                                        Audit.toD("log:audit?exchangeFormatter=#class:com.foo.MyFormatter");
+                                    }
+
+                                    static class Audit {
+                                        static void toD(String uri) {
+                                        }
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                public class DynamicRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("direct:audit")
+                                            .to("log:static?exchangeFormatter=#class:com.foo.MyFormatter")
+                                            .toD(/*%1$s*/"log:audit?exchangeFormatter=#class:com.foo.MyFormatter&marker=${header.customer}")
+                                            .toD("log:audit?exchangeFormatter=#bean:myFormatter&marker=${header.customer}")
+                                            .toD("log:out", "log:a?exchangeFormatter=#class:com.foo.NotAUri", "result")
+                                            .enrich(simple(/*%1$s*/"ftp:joe@${header.host}?password=RAW(pre-$simple{env:FTP_PASSWORD})"))
+                                            .enrich("direct:lookup", (original, resource) -> {
+                                                original.getIn().setHeader("next", "log:x?exchangeFormatter=#class:com.foo.Other");
+                                                return original;
+                                            })
+                                            .recipientList(simple(/*%1$s*/"sql:${header.query}?dataSource=#property:ds"));
+                                        Audit.toD("log:audit?exchangeFormatter=#class:com.foo.MyFormatter");
+                                    }
+
+                                    static class Audit {
+                                        static void toD(String uri) {
+                                        }
+                                    }
+                                }
+                                """.formatted(DYNAMIC_COMMENT)
+                        )
+                )
+        );
+    }
+
+    @Test
+    void flagDynamicEndpointOptionValuesXmlAndYaml() {
+        rewriteRun(
+                mavenProject("test-dynamic-dsl",
+                        CamelTestUtil.pomXmlSpec("camel-core", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=xml
+                        xml(
+                                """
+                                <route xmlns="http://camel.apache.org/schema/spring">
+                                    <from uri="direct:audit"/>
+                                    <toD uri="log:audit?exchangeFormatter=#class:com.foo.MyFormatter&amp;marker=${header.customer}"/>
+                                    <to uri="log:static?exchangeFormatter=#class:com.foo.MyFormatter"/>
+                                </route>
+                                """,
+                                """
+                                <route xmlns="http://camel.apache.org/schema/spring">
+                                    <from uri="direct:audit"/>
+                                    <!--%1$s-->
+                                    <toD uri="log:audit?exchangeFormatter=#class:com.foo.MyFormatter&amp;marker=${header.customer}"/>
+                                    <to uri="log:static?exchangeFormatter=#class:com.foo.MyFormatter"/>
+                                </route>
+                                """.formatted(DYNAMIC_COMMENT)
+                        ),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:audit"
+                                      steps:
+                                        - toD:
+                                            id: audit
+                                            uri: "log:audit?exchangeFormatter=#class:com.foo.MyFormatter&marker=${header.customer}"
+                                """,
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:audit"
+                                      steps:
+                                        - toD:
+                                            id: audit
+                                            #%1$s
+                                            uri: "log:audit?exchangeFormatter=#class:com.foo.MyFormatter&marker=${header.customer}"
+                                """.formatted(DYNAMIC_COMMENT)
+                        )
+                )
+        );
+    }
+
+    @Test
+    void flagWhatsAppWebhookWithoutSecret() {
+        rewriteRun(
+                mavenProject("test-whatsapp",
+                        CamelTestUtil.pomXmlSpec("camel-whatsapp", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                public class WhatsAppRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("webhook:whatsapp:123456?authorizationToken={{token}}").to("direct:events");
+                                        from("webhook:whatsapp:654321?authorizationToken={{token}}&webhookSecret={{secret}}").to("direct:events");
+                                        from("webhook:whatsapp:111111?authorizationToken={{token}}&webhookVerification=true").to("direct:events");
+                                        from("webhook:whatsapp:222222?authorizationToken={{token}}&webhookVerification=false").to("direct:events");
+                                        from("webhook:whatsapp:333333?authorizationToken={{token}}&webhookSecret=").to("direct:events");
+                                        from("direct:send").to("whatsapp:123456?authorizationToken={{token}}");
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                public class WhatsAppRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from(/*%1$s*/"webhook:whatsapp:123456?authorizationToken={{token}}").to("direct:events");
+                                        from("webhook:whatsapp:654321?authorizationToken={{token}}&webhookSecret={{secret}}").to("direct:events");
+                                        from(/*%1$s*/"webhook:whatsapp:111111?authorizationToken={{token}}&webhookVerification=true").to("direct:events");
+                                        from("webhook:whatsapp:222222?authorizationToken={{token}}&webhookVerification=false").to("direct:events");
+                                        from(/*%1$s*/"webhook:whatsapp:333333?authorizationToken={{token}}&webhookSecret=").to("direct:events");
+                                        from("direct:send").to("whatsapp:123456?authorizationToken={{token}}");
+                                    }
+                                }
+                                """.formatted(WHATSAPP_COMMENT)
+                        ),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "webhook:whatsapp:123456"
+                                      parameters:
+                                        authorizationToken: "{{token}}"
+                                        webhookSecret: "{{secret}}"
+                                      steps:
+                                        - to:
+                                            uri: "direct:events"
+                                """
+                        ),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "webhook:whatsapp:654321"
+                                      parameters:
+                                        authorizationToken: "{{token}}"
+                                      steps:
+                                        - log:
+                                            message: "remember the webhookSecret=..."
+                                """,
+                                """
+                                - route:
+                                    from:
+                                      #%1$s
+                                      uri: "webhook:whatsapp:654321"
+                                      parameters:
+                                        authorizationToken: "{{token}}"
+                                      steps:
+                                        - log:
+                                            message: "remember the webhookSecret=..."
+                                """.formatted(WHATSAPP_COMMENT)
+                        )
+                )
+        );
+    }
+
+    @Test
+    void flagsNeedTheirComponent() {
+        rewriteRun(
+                spec -> spec.expectedCyclesThatMakeChanges(CamelTestUtil.isRecipeOverridden() ? 1 : 0),
+                mavenProject("test-no-flagged-components",
+                        CamelTestUtil.pomXmlSpec("camel-core", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                public class PlainRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("direct:in")
+                                            .setHeader("CamelJaxbPartClass", constant("com.example.Order"))
+                                            .setHeader("CamelSmppPassword", constant("secret"))
+                                            .to("mock:out");
+                                    }
+                                }
+                                """
+                        )
+                )
+        );
+    }
+
+    @Test
+    void flagCompactYamlAndPrefixedXml() {
+        rewriteRun(
+                mavenProject("test-compact",
+                        CamelTestUtil.pomXmlSpec("camel-jaxb", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:audit"
+                                      steps:
+                                        - toD: "log:audit?exchangeFormatter=#class:com.foo.MyFormatter"
+                                        - setHeader: {name: CamelJaxbPartClass, constant: com.example.Order}
+                                        - toD:
+                                            description: "log:a?exchangeFormatter=#class:not.a.Uri"
+                                            uri: "log:audit"
+                                        - toD:
+                                            uri: "log:audit"
+                                            parameters:
+                                              exchangeFormatter: "#class:com.foo.MyFormatter"
+                                """,
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:audit"
+                                      steps:
+                                        #%1$s
+                                        - toD: "log:audit?exchangeFormatter=#class:com.foo.MyFormatter"
+                                        #%2$s
+                                        - setHeader: {name: CamelJaxbPartClass, constant: com.example.Order}
+                                        - toD:
+                                            description: "log:a?exchangeFormatter=#class:not.a.Uri"
+                                            uri: "log:audit"
+                                        - toD:
+                                            uri: "log:audit"
+                                            parameters:
+                                              #%1$s
+                                              exchangeFormatter: "#class:com.foo.MyFormatter"
+                                """.formatted(DYNAMIC_COMMENT, JAXB_COMMENT)
+                        ),
+                        //language=xml
+                        xml(
+                                """
+                                <c:routes xmlns:c="http://camel.apache.org/schema/spring">
+                                    <c:route>
+                                        <c:from uri="direct:audit"/>
+                                        <c:toD uri="log:audit?exchangeFormatter=#class:com.foo.MyFormatter"/>
+                                    </c:route>
+                                </c:routes>
+                                """,
+                                """
+                                <c:routes xmlns:c="http://camel.apache.org/schema/spring">
+                                    <c:route>
+                                        <c:from uri="direct:audit"/>
+                                        <!--%1$s-->
+                                        <c:toD uri="log:audit?exchangeFormatter=#class:com.foo.MyFormatter"/>
+                                    </c:route>
+                                </c:routes>
+                                """.formatted(DYNAMIC_COMMENT)
+                        )
+                )
+        );
+    }
+
+    @Test
+    void flagsAreNotDuplicatedWhenEdited() {
+        // a comment with the same JIRA key, even edited by the user, is not added again
+        rewriteRun(
+                spec -> spec.expectedCyclesThatMakeChanges(CamelTestUtil.isRecipeOverridden() ? 1 : 0),
+                mavenProject("test-reviewed",
+                        CamelTestUtil.pomXmlSpec("camel-core", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                public class ReviewedRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("direct:audit")
+                                            .toD(/* CAMEL-27160: reviewed, MyFormatter is registered */"log:audit?exchangeFormatter=#class:com.foo.MyFormatter");
+                                    }
+                                }
+                                """
+                        ),
+                        //language=xml
+                        xml(
+                                """
+                                <route xmlns="http://camel.apache.org/schema/spring">
+                                    <from uri="direct:audit"/>
+                                    <!-- CAMEL-27160: reviewed -->
+                                    <!-- the formatter is registered -->
+                                    <toD uri="log:audit?exchangeFormatter=#class:com.foo.MyFormatter"/>
+                                </route>
                                 """
                         )
                 )
