@@ -57,7 +57,7 @@ The 10 most important items of the guide.
 
 Also automated (see `4.24.yaml`): Undertow EE servlet, Bouncy Castle 1.87 `LMSigParameters` / `LMOtsParameters` and the `LMSParameterSpec` getters (the rest of the removed `org.bouncycastle.pqc.crypto.lms` / `.xmss` low-level API and the deprecated LMS and XMSS JCE classes are left to the application, following the Bouncy Castle release notes), rocketmq headers, toon `lengthMarker`, semantic expert artifacts and audit `decision` calls, backlog tracer activity options, Kubernetes client exclusion, minio `getObjectRange`, as2 client/send `ediMessageContentType`, aws-bedrock deprecated `invokeImageModelStreaming` / `invokeEmbeddingsModelStreaming` (to `invokeTextModelStreaming`, which they are the same as in 4.24), huaweicloud-smn `MESSAGE_ID`, jacksonxml / jackson3xml `ENABLE_TYPE_CONVERTER`, `RouteDiagramRenderer` constructor, `plc4x:s7-light` -> `plc4x:s7`, alibaba-sls `alibabaSlsListLogStoreName()`, removed `camel-jbang-plugin-route-parser`, and the 4.22.3 openstack Swift headers and pubnub override channel. Everything else in the guide is manual.
 
-NOTE: Camel 4.24.0 is not released yet. The recipes were developed against 4.23.0. The tests that need 4.24.0 artifacts (the semantic artifacts and the latest version bumps) were not run.
+NOTE: Camel 4.24.0 was not released yet when these recipes were written (the vote was open). `CamelUpdateLatestTestSuite`, which needs the 4.24.0 artifacts, was run against the staging repositories of the vote (`orgapachecamel-2096`, `orgapachecamel-2097`); the two tests of the semantic artifacts are disabled until 4.24.0 is on Maven Central.
 
 === Camel 4.22 LTS migration recipes
 
@@ -276,6 +276,8 @@ Patch recipes for Camel 4.18.6 (`camel418_6.CamelMigrationRecipe`). The backport
 | ⚠️ Partial
 | `camel418_6.flagWhatsAppWebhookWithoutSecret`: a review comment at a `webhook:whatsapp:` consumer whose uri (or YAML `parameters`) sets neither `webhookSecret` nor `webhookVerification=false`, gated on `camel-whatsapp`.
 |===
+
+NOTE: The review comments carry the JIRA key of their change, and a recipe does not add a comment again where one with the same key is already there. The 4.18 and 4.22 LTS aggregates run every patch recipe of their line on each upgrade, so a deleted review comment comes back: to mark one as reviewed, keep a comment that starts with its key instead, for example `/* CAMEL-27160: reviewed, the formatter is registered */`.
 
 NOTE: At the time these recipes were written, Camel 4.18.6 was not on Maven Central yet; the tests that resolve 4.18.6 artifacts were run against the staging repositories of the vote (`orgapachecamel-2094`, `orgapachecamel-2095`).
 
