@@ -584,7 +584,7 @@ public class CamelUpdate424Test implements RewriteTest {
                                 <dependency>
                                     <groupId>org.apache.camel</groupId>
                                     <artifactId>camel-semantic-wolf-defender</artifactId>
-                                    <version>4.23.0</version>
+                                    <version>4.24.0</version>
                                 </dependency>
                             </dependencies>
                         </project>

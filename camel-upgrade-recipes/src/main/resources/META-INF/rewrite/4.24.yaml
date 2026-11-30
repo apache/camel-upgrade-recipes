@@ -253,15 +253,17 @@ displayName: Migrate to the camel-semantic expert artifacts
 description: >-
   CAMEL-25668: camel-wolf-defender is renamed to camel-semantic-wolf-defender, and TypeSafeAiSemanticAdapter moved
   to the new camel-semantic-typesafe-ai artifact, which is added when the class is used. Camel JBang --dep options
-  need a manual update. The renamed artifact keeps its version, as only the aggregates set Camel versions: run on
-  its own, this recipe leaves camel-semantic-wolf-defender on a 4.23 version that does not exist, which the latest
-  aggregate then moves to 4.24.
+  need a manual update. Both new artifacts first ship in 4.24.0, so they get that version (a version managed by a BOM
+  is left to the BOM).
 recipeList:
   - org.openrewrite.maven.ChangeDependencyGroupIdAndArtifactId:
       oldGroupId: org.apache.camel
       oldArtifactId: camel-wolf-defender
       newGroupId: org.apache.camel
       newArtifactId: camel-semantic-wolf-defender
+      # the artifact first ships in 4.24.0: with the old version it would not resolve, and the version bump of the
+      # latest aggregate would then skip it
+      newVersion: 4.24.0
   - org.openrewrite.maven.AddDependency:
       groupId: org.apache.camel
       artifactId: camel-semantic-typesafe-ai
@@ -600,7 +602,7 @@ description: >-
   Before 4.24 they gave an empty text for such a model, so a route that worked used a text model. Renames them to
   invokeTextModelStreaming, which behaves the same, in endpoint URIs, the BedrockOperations enum constants and the
   camel.component.aws-bedrock.operation option. String values of the CamelAwsBedrockOperation header need a manual
-  update.
+  update, and so does a switch that lists more than one of these operations, which would get duplicate labels.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.camel

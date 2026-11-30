@@ -23,7 +23,7 @@ recipeList:
   - org.apache.camel.upgrade.camel423.CamelSpringBootMigrationRecipe
   - org.apache.camel.upgrade.camel424.CamelMigrationRecipe
   - org.apache.camel.upgrade.camel424.removedComponentStarters
-  - org.apache.camel.upgrade.camel424.migrateSpringRabbitMqStarter
+  # camel424.migrateSpringRabbitMqStarter needs the Spring Boot 4.2 target, so latest.yaml runs it after its Spring bumps
 ---
 ## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_24.adoc#camel-ognl-removed
 type: specs.openrewrite.org/v1beta/recipe
@@ -43,7 +43,9 @@ description: >-
   In Spring Boot 4.2 the RabbitMQ auto-configuration moved to spring-boot-rabbitmq, and spring-boot-starter-amqp
   brings the generic AMQP 1.0 client instead. Before the upgrade a module with camel-spring-rabbitmq-starter used
   spring-boot-starter-amqp for the RabbitMQ ConnectionFactory, so it is replaced with spring-boot-starter-rabbitmq
-  (camel-spring-rabbitmq-starter 4.24 depends on spring-boot-rabbitmq already).
+  (camel-spring-rabbitmq-starter 4.24 depends on spring-boot-rabbitmq already). spring-boot-starter-rabbitmq is new in
+  Spring Boot 4.2, so the latest aggregate runs this recipe after it has moved Spring Boot to 4.2. Only the pom that
+  declares camel-spring-rabbitmq-starter is rewritten: a starter inherited from a parent pom needs a manual change.
 preconditions:
   # FindDependency marks the pom that declares the starter, so only that module is rewritten
   - org.openrewrite.maven.search.FindDependency:
@@ -55,6 +57,3 @@ recipeList:
       oldArtifactId: spring-boot-starter-amqp
       newGroupId: org.springframework.boot
       newArtifactId: spring-boot-starter-rabbitmq
-      # spring-boot-starter-rabbitmq is new in Spring Boot 4.2, so an explicit 4.1 version cannot be kept; camel424 is
-      # chained by the latest aggregate only, whose Spring Boot target this is
-      newVersion: @spring-boot-version@

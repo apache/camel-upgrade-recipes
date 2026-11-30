@@ -124,6 +124,7 @@ class CamelSpringBoot424Test implements RewriteTest {
 
     @Test
     void replaceAmqpStarterForSpringRabbitMq() {
+        // latest.yaml runs it after moving Spring Boot to 4.2, where spring-boot-starter-rabbitmq exists
         //language=xml
         rewriteRun(
                 spec -> withRecipe(spec, "org.apache.camel.upgrade.camel424.migrateSpringRabbitMqStarter"),
@@ -142,7 +143,7 @@ class CamelSpringBoot424Test implements RewriteTest {
                                 <dependency>
                                     <groupId>org.springframework.boot</groupId>
                                     <artifactId>spring-boot-starter-amqp</artifactId>
-                                    <version>4.1.0</version>
+                                    <version>4.2.0</version>
                                 </dependency>
                             </dependencies>
                         </project>

@@ -121,6 +121,8 @@ recipeList:
       groupId: org.springframework.batch
       artifactId: "*"
       newVersion: @spring-batch-version@
+  # spring-boot-starter-rabbitmq is new in Spring Boot 4.2: swap the starter once the Spring Boot version is there
+  - org.apache.camel.upgrade.camel424.migrateSpringRabbitMqStarter
   # Camel 4.24 requires Java 21, after the Java 17 step of the Spring Boot 3 to 4 migration
   - org.apache.camel.upgrade.UpgradeToJava21
   - org.apache.camel.upgrade.JavaVersion21
