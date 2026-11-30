@@ -41,6 +41,7 @@ recipeList:
   - org.apache.camel.upgrade.camel418_3.upgradeLuceneHeaders
   - org.apache.camel.upgrade.camel418_3.upgradeOpenstackHeaders
   - org.apache.camel.upgrade.camel418_3.upgradeWeb3jHeaders
+  - org.apache.camel.upgrade.camel418_3.upgradeCxfHeaders
  ## defined here
   - org.apache.camel.upgrade.camel421.upgradeKafkaRecipes
   - org.apache.camel.upgrade.camel421.upgradeDnsHeaders
