@@ -65,6 +65,56 @@ public class CamelUpdate424Test implements RewriteTest {
     }
 
     @Test
+    void javaVersion21InGitHubWorkflows() {
+        // both workflow file extensions, .yml and .yaml
+        rewriteRun(
+                spec -> spec.recipeFromResources("org.apache.camel.upgrade.UpgradeToJava21"),
+                //language=yaml
+                yaml(
+                        """
+                        jobs:
+                          build:
+                            steps:
+                              - uses: actions/setup-java@v4
+                                with:
+                                  distribution: temurin
+                                  java-version: '17'
+                        """,
+                        """
+                        jobs:
+                          build:
+                            steps:
+                              - uses: actions/setup-java@v4
+                                with:
+                                  distribution: temurin
+                                  java-version: '21'
+                        """,
+                        spec -> spec.path(".github/workflows/build.yaml")
+                ),
+                //language=yaml
+                yaml(
+                        """
+                        jobs:
+                          build:
+                            steps:
+                              - uses: actions/setup-java@v4
+                                with:
+                                  java-version: 17
+                        """,
+                        """
+                        jobs:
+                          build:
+                            steps:
+                              - uses: actions/setup-java@v4
+                                with:
+                                  java-version: 21
+                        """,
+                        spec -> spec.path(".github/workflows/ci.yml")
+                )
+        );
+    }
+
+    @Test
     void javaVersion21() {
         //language=xml
         rewriteRun(
@@ -242,6 +292,39 @@ public class CamelUpdate424Test implements RewriteTest {
                                 public class XmssKeys {
                                     XMSSParameterSpec spec = XMSSParameterSpec.SHA2_10_256;
                                     XMSSPrivateKey key;
+                                }
+                                """
+                        ),
+                        //language=java
+                        java(
+                                """
+                                import org.bouncycastle.pqc.crypto.lms.LMOtsParameters;
+                                import org.bouncycastle.pqc.crypto.lms.LMSigParameters;
+                                import org.bouncycastle.pqc.jcajce.spec.LMSParameterSpec;
+
+                                public class LmsSpec {
+                                    LMSigParameters sig(LMSParameterSpec spec) {
+                                        return spec.getSigParams();
+                                    }
+
+                                    LMOtsParameters ots(LMSParameterSpec spec) {
+                                        return spec.getOtsParams();
+                                    }
+                                }
+                                """,
+                                """
+                                import org.bouncycastle.crypto.params.LMOtsParameters;
+                                import org.bouncycastle.crypto.params.LMSigParameters;
+                                import org.bouncycastle.pqc.jcajce.spec.LMSParameterSpec;
+
+                                public class LmsSpec {
+                                    LMSigParameters sig(LMSParameterSpec spec) {
+                                        return spec.getLMSigParameters();
+                                    }
+
+                                    LMOtsParameters ots(LMSParameterSpec spec) {
+                                        return spec.getLMOtsParameters();
+                                    }
                                 }
                                 """
                         )
@@ -621,39 +704,42 @@ public class CamelUpdate424Test implements RewriteTest {
     void removeBacklogTracerActivity() {
         rewriteRun(
                 spec -> spec.parser(JavaParser.fromJavaVersion().dependsOn(BACKLOG_TRACER_4_23)),
-                //language=properties
-                properties(
-                        """
-                        camel.trace.enabled=true
-                        camel.trace.activityEnabled=true
-                        camel.trace.activity-size=50
-                        """,
-                        """
-                        camel.trace.enabled=true
-                        """
-                ),
-                //language=java
-                java(
-                        """
-                        import org.apache.camel.spi.BacklogTracer;
+                mavenProject("test-backlog",
+                        pomWith("camel-main"),
+                        //language=properties
+                        properties(
+                                """
+                                camel.trace.enabled=true
+                                camel.trace.activityEnabled=true
+                                camel.trace.activity-size=50
+                                """,
+                                """
+                                camel.trace.enabled=true
+                                """
+                        ),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.spi.BacklogTracer;
 
-                        public class TracerSetup {
-                            void setup(BacklogTracer tracer) {
-                                tracer.setEnabled(true);
-                                tracer.setActivityEnabled(true);
-                                tracer.setActivitySize(50);
-                            }
-                        }
-                        """,
-                        """
-                        import org.apache.camel.spi.BacklogTracer;
+                                public class TracerSetup {
+                                    void setup(BacklogTracer tracer) {
+                                        tracer.setEnabled(true);
+                                        tracer.setActivityEnabled(true);
+                                        tracer.setActivitySize(50);
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.spi.BacklogTracer;
 
-                        public class TracerSetup {
-                            void setup(BacklogTracer tracer) {
-                                tracer.setEnabled(true);
-                            }
-                        }
-                        """
+                                public class TracerSetup {
+                                    void setup(BacklogTracer tracer) {
+                                        tracer.setEnabled(true);
+                                    }
+                                }
+                                """
+                        )
                 )
         );
     }
@@ -886,6 +972,27 @@ public class CamelUpdate424Test implements RewriteTest {
                                     </dependencies>
                                 </project>
                                 """
+                        ),
+                        //language=java
+                        java(
+                                """
+                                import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapperSupplier;
+                                import io.modelcontextprotocol.json.schema.jackson2.JacksonJsonSchemaValidatorSupplier;
+
+                                public class McpJson {
+                                    JacksonMcpJsonMapperSupplier mapper = new JacksonMcpJsonMapperSupplier();
+                                    JacksonJsonSchemaValidatorSupplier validator = new JacksonJsonSchemaValidatorSupplier();
+                                }
+                                """,
+                                """
+                                import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapperSupplier;
+                                import io.modelcontextprotocol.json.schema.jackson3.JacksonJsonSchemaValidatorSupplier;
+
+                                public class McpJson {
+                                    JacksonMcpJsonMapperSupplier mapper = new JacksonMcpJsonMapperSupplier();
+                                    JacksonJsonSchemaValidatorSupplier validator = new JacksonJsonSchemaValidatorSupplier();
+                                }
+                                """
                         )
                 )
         );
@@ -1012,6 +1119,15 @@ public class CamelUpdate424Test implements RewriteTest {
                                               strict: false
                                 """
                         ),
+                        //language=yaml
+                        yaml(
+                                """
+                                app:
+                                  toon:
+                                    lengthMarker: true
+                                """,
+                                spec -> spec.path("src/main/resources/application.yaml")
+                        ),
                         //language=properties
                         properties(
                                 """
@@ -1111,6 +1227,7 @@ public class CamelUpdate424Test implements RewriteTest {
 
     @Test
     void migrateKubernetesHttpClientExclusion() {
+        // the exclusion of another dependency, which may still be on the fabric8 client 7, is left alone
         //language=xml
         rewriteRun(
                 mavenProject("test-kubernetes",
@@ -1128,6 +1245,17 @@ public class CamelUpdate424Test implements RewriteTest {
                                             <groupId>org.apache.camel</groupId>
                                             <artifactId>camel-kubernetes</artifactId>
                                             <version>4.23.0</version>
+                                            <exclusions>
+                                                <exclusion>
+                                                    <groupId>io.fabric8</groupId>
+                                                    <artifactId>kubernetes-httpclient-vertx</artifactId>
+                                                </exclusion>
+                                            </exclusions>
+                                        </dependency>
+                                        <dependency>
+                                            <groupId>io.fabric8</groupId>
+                                            <artifactId>kubernetes-client</artifactId>
+                                            <version>7.1.0</version>
                                             <exclusions>
                                                 <exclusion>
                                                     <groupId>io.fabric8</groupId>
@@ -1155,6 +1283,17 @@ public class CamelUpdate424Test implements RewriteTest {
                                                 <exclusion>
                                                     <groupId>io.fabric8</groupId>
                                                     <artifactId>kubernetes-httpclient-vertx-5</artifactId>
+                                                </exclusion>
+                                            </exclusions>
+                                        </dependency>
+                                        <dependency>
+                                            <groupId>io.fabric8</groupId>
+                                            <artifactId>kubernetes-client</artifactId>
+                                            <version>7.1.0</version>
+                                            <exclusions>
+                                                <exclusion>
+                                                    <groupId>io.fabric8</groupId>
+                                                    <artifactId>kubernetes-httpclient-vertx</artifactId>
                                                 </exclusion>
                                             </exclusions>
                                         </dependency>
@@ -1375,15 +1514,15 @@ public class CamelUpdate424Test implements RewriteTest {
                                 import org.apache.camel.component.aws2.bedrock.runtime.BedrockOperations;
 
                                 public class BedrockRoute extends RouteBuilder {
-                                    BedrockOperations image = BedrockOperations.invokeImageModel;
-                                    BedrockOperations embeddings = BedrockOperations.invokeEmbeddingsModel;
+                                    BedrockOperations image = BedrockOperations.invokeTextModelStreaming;
+                                    BedrockOperations embeddings = BedrockOperations.invokeTextModelStreaming;
                                     BedrockOperations text = BedrockOperations.invokeTextModelStreaming;
 
                                     @Override
                                     public void configure() {
                                         from("direct:in")
-                                            .to("aws-bedrock:label?operation=invokeImageModel&modelId=m")
-                                            .to("aws-bedrock:label?modelId=m&operation=invokeEmbeddingsModel")
+                                            .to("aws-bedrock:label?operation=invokeTextModelStreaming&modelId=m")
+                                            .to("aws-bedrock:label?modelId=m&operation=invokeTextModelStreaming")
                                             .to("aws-bedrock:label?operation=invokeTextModelStreaming");
                                     }
                                 }
@@ -1405,7 +1544,7 @@ public class CamelUpdate424Test implements RewriteTest {
                                       uri: "direct:in"
                                       steps:
                                         - to:
-                                            uri: "aws-bedrock:label?operation=invokeImageModel"
+                                            uri: "aws-bedrock:label?operation=invokeTextModelStreaming"
                                 """
                         ),
                         //language=properties
@@ -1414,7 +1553,7 @@ public class CamelUpdate424Test implements RewriteTest {
                                 camel.component.aws-bedrock.operation=invokeEmbeddingsModelStreaming
                                 """,
                                 """
-                                camel.component.aws-bedrock.operation=invokeEmbeddingsModel
+                                camel.component.aws-bedrock.operation=invokeTextModelStreaming
                                 """
                         )
                 )

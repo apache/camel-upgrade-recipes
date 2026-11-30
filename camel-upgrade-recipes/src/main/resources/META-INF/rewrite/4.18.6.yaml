@@ -89,7 +89,8 @@ description: >-
   CAMEL-25888 (4.18.6, 4.22.3 and 4.24.0): the pubnub producer no longer reads CamelPubNubChannel, which the
   consumer sets to the channel a message came from; a route picks another channel with CamelPubNubOverrideChannel.
   Renames the header only where a route sets it (literal, PubNubConstants.CHANNEL, Endpoint DSL pubNubChannel());
-  reads of the consumer header are left alone.
+  reads of the consumer header are left alone, so a route that reads CamelPubNubChannel after setting it now gets the
+  channel the consumer set, and needs a review.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.camel

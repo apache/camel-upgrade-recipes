@@ -54,7 +54,7 @@ recipeList:
 type: specs.openrewrite.org/v1beta/recipe
 name: org.apache.camel.upgrade.UpgradeToJava21
 displayName: Migrate to Java 21
-description: >
+description: >-
   Camel 4.24 requires Java 21. Applies the changes of UpgradeToJava17 with 21 as the minimum version.
   Used only by the latest aggregates; the LTS aggregates keep their Java baseline.
 tags:

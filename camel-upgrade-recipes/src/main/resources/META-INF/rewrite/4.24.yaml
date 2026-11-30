@@ -85,12 +85,20 @@ description: >-
   CAMEL-27309: Bouncy Castle 1.87 removed org.bouncycastle.pqc.crypto.lms.LMSigParameters and LMOtsParameters
   (now in org.bouncycastle.crypto.params) and deprecated the LMS and XMSS classes of org.bouncycastle.pqc.jcajce.spec
   and org.bouncycastle.pqc.jcajce.interfaces in favour of the same classes in org.bouncycastle.jcajce.spec and
-  org.bouncycastle.jcajce.interfaces. LMSParameterSpec and LMSHSSParameterSpec have no new counterpart.
+  org.bouncycastle.jcajce.interfaces. LMSParameterSpec and LMSHSSParameterSpec have no new counterpart; the
+  LMSParameterSpec getSigParams() and getOtsParams() getters, which returned the removed types, are removed too, in
+  favour of getLMSigParameters() and getLMOtsParameters().
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.camel
       artifactIdPattern: camel-pqc
 recipeList:
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.bouncycastle.pqc.jcajce.spec.LMSParameterSpec getSigParams()
+      newMethodName: getLMSigParameters
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.bouncycastle.pqc.jcajce.spec.LMSParameterSpec getOtsParams()
+      newMethodName: getLMOtsParameters
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.bouncycastle.pqc.crypto.lms.LMSigParameters
       newFullyQualifiedTypeName: org.bouncycastle.crypto.params.LMSigParameters
@@ -245,7 +253,9 @@ displayName: Migrate to the camel-semantic expert artifacts
 description: >-
   CAMEL-25668: camel-wolf-defender is renamed to camel-semantic-wolf-defender, and TypeSafeAiSemanticAdapter moved
   to the new camel-semantic-typesafe-ai artifact, which is added when the class is used. Camel JBang --dep options
-  need a manual update.
+  need a manual update. The renamed artifact keeps its version, as only the aggregates set Camel versions: run on
+  its own, this recipe leaves camel-semantic-wolf-defender on a 4.23 version that does not exist, which the latest
+  aggregate then moves to 4.24.
 recipeList:
   - org.openrewrite.maven.ChangeDependencyGroupIdAndArtifactId:
       oldGroupId: org.apache.camel
@@ -267,6 +277,10 @@ description: >-
   camel.trace.activitySize options and the BacklogTracer setActivityEnabled / setActivitySize calls. The other
   removed getters and dumpActivity methods, the activity dev console and Exchange.ACTIVITY_SPAN_TAGS need a manual
   migration to the timeline dev console.
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.camel
+      artifactIdPattern: camel-*
 recipeList:
   - org.openrewrite.properties.DeleteProperty:
       propertyKey: camel.trace.activityEnabled
@@ -332,7 +346,9 @@ displayName: Migrate io.modelcontextprotocol.sdk:mcp-json-jackson2 to mcp-json-j
 description: >-
   CAMEL-26469: camel-mcp-server and the MCP client of camel-openai use the Jackson 3 JSON module of the MCP Java SDK.
   A declared mcp-json-jackson2 dependency fails with the json-schema-validator 3 that Camel uses, so it is changed
-  to mcp-json-jackson3 (an explicit version is set to 2.2.0, the MCP Java SDK version of Camel 4.24).
+  to mcp-json-jackson3 (an explicit version is set to 2.2.0, the MCP Java SDK version of Camel 4.24), and the
+  io.modelcontextprotocol.json(.schema).jackson2 packages to jackson3. Code that passes a Jackson 2 ObjectMapper to
+  JacksonMcpJsonMapper needs a manual migration to a Jackson 3 JsonMapper.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.camel
@@ -344,6 +360,13 @@ recipeList:
       newGroupId: io.modelcontextprotocol.sdk
       newArtifactId: mcp-json-jackson3
       newVersion: 2.2.0
+  # the module has the same classes in jackson3 packages
+  - org.openrewrite.java.ChangePackage:
+      oldPackageName: io.modelcontextprotocol.json.jackson2
+      newPackageName: io.modelcontextprotocol.json.jackson3
+  - org.openrewrite.java.ChangePackage:
+      oldPackageName: io.modelcontextprotocol.json.schema.jackson2
+      newPackageName: io.modelcontextprotocol.json.schema.jackson3
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: org.apache.camel.upgrade.camel424.migrateMcpJsonJackson3ForOpenAI
@@ -351,7 +374,9 @@ displayName: Migrate io.modelcontextprotocol.sdk:mcp-json-jackson2 to mcp-json-j
 description: >-
   CAMEL-26469: camel-mcp-server and the MCP client of camel-openai use the Jackson 3 JSON module of the MCP Java SDK.
   A declared mcp-json-jackson2 dependency fails with the json-schema-validator 3 that Camel uses, so it is changed
-  to mcp-json-jackson3 (an explicit version is set to 2.2.0, the MCP Java SDK version of Camel 4.24).
+  to mcp-json-jackson3 (an explicit version is set to 2.2.0, the MCP Java SDK version of Camel 4.24), and the
+  io.modelcontextprotocol.json(.schema).jackson2 packages to jackson3. Code that passes a Jackson 2 ObjectMapper to
+  JacksonMcpJsonMapper needs a manual migration to a Jackson 3 JsonMapper.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.camel
@@ -363,6 +388,13 @@ recipeList:
       newGroupId: io.modelcontextprotocol.sdk
       newArtifactId: mcp-json-jackson3
       newVersion: 2.2.0
+  # the module has the same classes in jackson3 packages
+  - org.openrewrite.java.ChangePackage:
+      oldPackageName: io.modelcontextprotocol.json.jackson2
+      newPackageName: io.modelcontextprotocol.json.jackson3
+  - org.openrewrite.java.ChangePackage:
+      oldPackageName: io.modelcontextprotocol.json.schema.jackson2
+      newPackageName: io.modelcontextprotocol.json.schema.jackson3
 ---
 ## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_24.adoc#camel-diagram-a-route-diagram-image-draws-the-steps-as-cards
 type: specs.openrewrite.org/v1beta/recipe
@@ -398,8 +430,13 @@ recipeList:
       methodPattern: org.apache.camel.model.dataformat.ToonDataFormat setLengthMarker(..)
   - org.openrewrite.java.RemoveMethodInvocations:
       methodPattern: org.apache.camel.dataformat.toon.ToonDataFormat setLengthMarker(..)
+  # the toon data format of the Camel YAML DSL, not a key of the same name elsewhere in an application yaml
   - org.openrewrite.yaml.DeleteKey:
-      keyPath: $..toon.lengthMarker
+      keyPath: $..marshal.toon.lengthMarker
+  - org.openrewrite.yaml.DeleteKey:
+      keyPath: $..unmarshal.toon.lengthMarker
+  - org.openrewrite.yaml.DeleteKey:
+      keyPath: $..dataFormats[*].toon.lengthMarker
   - org.openrewrite.properties.DeleteProperty:
       propertyKey: camel.dataformat.toon.length-marker
   - org.openrewrite.yaml.DeleteProperty:
@@ -506,14 +543,16 @@ name: org.apache.camel.upgrade.camel424.migrateKubernetesHttpClientExclusion
 displayName: Migrate the exclusion of the fabric8 Vert.x HTTP client to kubernetes-httpclient-vertx-5
 description: >-
   CAMEL-25031: the fabric8 Kubernetes client 8 uses kubernetes-httpclient-vertx-5. An exclusion of
-  kubernetes-httpclient-vertx is renamed. The Jackson 3 changes need a manual migration.
+  kubernetes-httpclient-vertx in a Camel dependency is renamed. The Jackson 3 changes need a manual migration.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.camel
       artifactIdPattern: camel-kubernetes
 recipeList:
+  # only the exclusions of the Camel dependencies, which bring the fabric8 client 8: another dependency may still use
+  # the fabric8 client 7 and its kubernetes-httpclient-vertx
   - org.openrewrite.xml.ChangeTagValue:
-      elementName: //exclusions/exclusion/artifactId
+      elementName: "//dependency[groupId='org.apache.camel' or groupId='org.apache.camel.springboot']/exclusions/exclusion[groupId='io.fabric8']/artifactId"
       oldValue: kubernetes-httpclient-vertx
       newValue: kubernetes-httpclient-vertx-5
 ---
@@ -555,10 +594,13 @@ type: specs.openrewrite.org/v1beta/recipe
 name: org.apache.camel.upgrade.camel424.migrateBedrockNonStreamingOperations
 displayName: Migrate the deprecated camel-aws-bedrock invokeImageModelStreaming and invokeEmbeddingsModelStreaming operations
 description: >-
-  The image and embedding models do not stream their response, so invokeImageModelStreaming and
-  invokeEmbeddingsModelStreaming are deprecated in favour of invokeImageModel and invokeEmbeddingsModel. Renames the
-  operation in endpoint URIs, the BedrockOperations enum constants and the camel.component.aws-bedrock.operation
-  option. String values of the CamelAwsBedrockOperation header need a manual update.
+  The invokeImageModelStreaming and invokeEmbeddingsModelStreaming operations are deprecated: the image and embedding
+  models do not stream their response, so in 4.24 these operations are the same as invokeTextModelStreaming, which
+  fails for an image or embedding model with a message that points to invokeImageModel or invokeEmbeddingsModel.
+  Before 4.24 they gave an empty text for such a model, so a route that worked used a text model. Renames them to
+  invokeTextModelStreaming, which behaves the same, in endpoint URIs, the BedrockOperations enum constants and the
+  camel.component.aws-bedrock.operation option. String values of the CamelAwsBedrockOperation header need a manual
+  update.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.camel
@@ -566,32 +608,32 @@ preconditions:
 recipeList:
   - org.apache.camel.upgrade.customRecipes.ChangeComponentUriRecipe:
       uriPattern: "^aws-bedrock:(.*?(?:[?&]|&amp;))operation=invokeImageModelStreaming(?=&|$)(.*)$"
-      replacement: "aws-bedrock:${1}operation=invokeImageModel${2}"
+      replacement: "aws-bedrock:${1}operation=invokeTextModelStreaming${2}"
   - org.apache.camel.upgrade.customRecipes.ChangeComponentUriRecipe:
       uriPattern: "^aws-bedrock:(.*?(?:[?&]|&amp;))operation=invokeEmbeddingsModelStreaming(?=&|$)(.*)$"
-      replacement: "aws-bedrock:${1}operation=invokeEmbeddingsModel${2}"
+      replacement: "aws-bedrock:${1}operation=invokeTextModelStreaming${2}"
   - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
       existingFullyQualifiedConstantName: org.apache.camel.component.aws2.bedrock.runtime.BedrockOperations.invokeImageModelStreaming
-      fullyQualifiedConstantName: org.apache.camel.component.aws2.bedrock.runtime.BedrockOperations.invokeImageModel
+      fullyQualifiedConstantName: org.apache.camel.component.aws2.bedrock.runtime.BedrockOperations.invokeTextModelStreaming
   - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
       existingFullyQualifiedConstantName: org.apache.camel.component.aws2.bedrock.runtime.BedrockOperations.invokeEmbeddingsModelStreaming
-      fullyQualifiedConstantName: org.apache.camel.component.aws2.bedrock.runtime.BedrockOperations.invokeEmbeddingsModel
+      fullyQualifiedConstantName: org.apache.camel.component.aws2.bedrock.runtime.BedrockOperations.invokeTextModelStreaming
   - org.openrewrite.properties.ChangePropertyValue:
       propertyKey: camel.component.aws-bedrock.operation
       oldValue: invokeImageModelStreaming
-      newValue: invokeImageModel
+      newValue: invokeTextModelStreaming
   - org.openrewrite.properties.ChangePropertyValue:
       propertyKey: camel.component.aws-bedrock.operation
       oldValue: invokeEmbeddingsModelStreaming
-      newValue: invokeEmbeddingsModel
+      newValue: invokeTextModelStreaming
   - org.openrewrite.yaml.ChangePropertyValue:
       propertyKey: camel.component.aws-bedrock.operation
       oldValue: invokeImageModelStreaming
-      newValue: invokeImageModel
+      newValue: invokeTextModelStreaming
   - org.openrewrite.yaml.ChangePropertyValue:
       propertyKey: camel.component.aws-bedrock.operation
       oldValue: invokeEmbeddingsModelStreaming
-      newValue: invokeEmbeddingsModel
+      newValue: invokeTextModelStreaming
 ---
 ## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_24.adoc#camel-semantic-evaluation-only-auditing
 type: specs.openrewrite.org/v1beta/recipe
