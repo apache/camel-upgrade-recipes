@@ -121,4 +121,76 @@ class CamelSpringBoot424Test implements RewriteTest {
                 )
         );
     }
+
+    @Test
+    void replaceAmqpStarterForSpringRabbitMq() {
+        //language=xml
+        rewriteRun(
+                spec -> withRecipe(spec, "org.apache.camel.upgrade.camel424.migrateSpringRabbitMqStarter"),
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>test</artifactId>
+                            <version>1.0.0</version>
+                            <dependencies>
+                                <dependency>
+                                    <groupId>org.apache.camel.springboot</groupId>
+                                    <artifactId>camel-spring-rabbitmq-starter</artifactId>
+                                    <version>4.22.0</version>
+                                </dependency>
+                                <dependency>
+                                    <groupId>org.springframework.boot</groupId>
+                                    <artifactId>spring-boot-starter-amqp</artifactId>
+                                    <version>4.1.0</version>
+                                </dependency>
+                            </dependencies>
+                        </project>
+                        """,
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>test</artifactId>
+                            <version>1.0.0</version>
+                            <dependencies>
+                                <dependency>
+                                    <groupId>org.apache.camel.springboot</groupId>
+                                    <artifactId>camel-spring-rabbitmq-starter</artifactId>
+                                    <version>4.22.0</version>
+                                </dependency>
+                                <dependency>
+                                    <groupId>org.springframework.boot</groupId>
+                                    <artifactId>spring-boot-starter-rabbitmq</artifactId>
+                                    <version>4.2.0</version>
+                                </dependency>
+                            </dependencies>
+                        </project>
+                        """
+                )
+        );
+    }
+
+    @Test
+    void keepAmqpStarterWithoutSpringRabbitMq() {
+        //language=xml
+        rewriteRun(
+                spec -> withRecipe(spec, "org.apache.camel.upgrade.camel424.migrateSpringRabbitMqStarter"),
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>test</artifactId>
+                            <version>1.0.0</version>
+                            <dependencies>
+                                <dependency>
+                                    <groupId>org.springframework.boot</groupId>
+                                    <artifactId>spring-boot-starter-amqp</artifactId>
+                                    <version>4.1.0</version>
+                                </dependency>
+                            </dependencies>
+                        </project>
+                        """
+                )
+        );
+    }
 }

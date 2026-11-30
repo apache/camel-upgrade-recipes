@@ -24,15 +24,15 @@ recipeList:
   # Update Spring Framework version property
   - org.openrewrite.maven.ChangePropertyValue:
       key: spring.version
-      newValue: ${springframework-version}
+      newValue: ${springframework-4.22-lts-version}
   - org.openrewrite.maven.ChangePropertyValue:
       key: spring-framework.version
-      newValue: ${springframework-version}
+      newValue: ${springframework-4.22-lts-version}
   - org.openrewrite.maven.ChangePropertyValue:
       key: springframework-version
-      newValue: ${springframework-version}
+      newValue: ${springframework-4.22-lts-version}
   # Update Spring Framework dependencies
   - org.openrewrite.maven.UpgradeDependencyVersion:
       groupId: org.springframework
       artifactId: "*"
-      newVersion: ${springframework-version}
+      newVersion: ${springframework-4.22-lts-version}

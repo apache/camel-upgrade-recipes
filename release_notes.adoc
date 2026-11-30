@@ -19,8 +19,8 @@ The 10 most important items of the guide.
 | `UpgradeToJava21` / `JavaVersion21`, only in the latest aggregates; the LTS aggregates stay on Java 17.
 
 | https://camel.apache.org/manual/camel-4x-upgrade-guide-4_24.html#_spring_boot_4_2[Spring Boot 4.2 / Spring Framework 7.1]
-| ❌ None
-| Not covered yet: the Spring Boot targets stay on 4.1.x until the 4.22 LTS Spring Boot aggregate has targets of its own.
+| ⚠️ Partial
+| The latest Spring Boot aggregate moves to Spring Boot 4.2.0, Spring Framework 7.1.0, Spring Security 7.2.0 and Spring Batch 6.1.0 (`spring-boot-version` and the versions synced from its BOM), including the `spring-boot.version` / `spring-framework.version` style properties. The 4.22 LTS Spring Boot aggregate has targets of its own on the 4.1 line (`spring-boot-4.22-lts-version`, 4.1.3), which are also the targets of the Spring Boot 3 to 4 migration chained through `camel419`, so that it never moves a 4.22 LTS project past its line. `camel424.migrateSpringRabbitMqStarter` replaces `spring-boot-starter-amqp` with `spring-boot-starter-rabbitmq` in a module with `camel-spring-rabbitmq-starter`. A custom Spring WS `WebServiceMessageSender` still needs `supports(URI, UriSource)` by hand.
 
 | https://camel.apache.org/manual/camel-4x-upgrade-guide-4_24.html#_jackson_3[Jackson 3]
 | ⚠️ Partial
@@ -59,11 +59,9 @@ Also automated (see `4.24.yaml`): Undertow EE servlet, Bouncy Castle 1.87 LMS/XM
 
 NOTE: Camel 4.24.0 is not released yet. The recipes were developed against 4.23.0. The tests that need 4.24.0 artifacts (the semantic artifacts and the latest version bumps) were not run.
 
-NOTE: Deferred until the 4.22 LTS aggregates (https://github.com/apache/camel-upgrade-recipes/pull/140[#140]) have Spring targets of their own: the Spring Boot 4.2 / Spring Framework 7.1 targets and the `spring-boot-starter-amqp` -> `spring-boot-starter-rabbitmq` swap for `camel-spring-rabbitmq-starter`. Until then the latest Spring Boot aggregate pairs Camel Spring Boot 4.24 with Spring Boot 4.1.x.
-
 === Camel 4.22 LTS migration recipes
 
-New aggregates for the Camel 4.22 LTS line (https://github.com/apache/camel-upgrade-recipes/issues/129[#129]), following the 4.18 LTS ones: `Camel422LTSMigrationRecipe` (`4.22LTS.yaml` in `camel-upgrade-recipes`) and `CamelSpringBoot422LTSMigrationRecipe` (`4.22LTS.yaml` in `camel-spring-boot-upgrade-recipes`). They chain every version recipe up to `camel422`, then the 4.22.1, 4.22.2 and 4.22.3 patch recipes, without the 4.23 changes, and set the Camel and Camel Spring Boot versions to 4.22.3 (the `camel4.22-lts-version` property). Camel Spring Boot 4.22.x is on the same Spring Boot 4.1.x line as the latest release, so the Spring Boot aggregate shares the Spring targets of `CamelSpringBootMigrationRecipe`; `CamelSpringBoot422LtsVersionTest` fails once the latest Spring Boot target leaves that line. `CamelUpdate422LtsTestSuite` runs the 4.0 to 4.22.3 tests against the core aggregate.
+New aggregates for the Camel 4.22 LTS line (https://github.com/apache/camel-upgrade-recipes/issues/129[#129]), following the 4.18 LTS ones: `Camel422LTSMigrationRecipe` (`4.22LTS.yaml` in `camel-upgrade-recipes`) and `CamelSpringBoot422LTSMigrationRecipe` (`4.22LTS.yaml` in `camel-spring-boot-upgrade-recipes`). They chain every version recipe up to `camel422`, then the 4.22.1, 4.22.2 and 4.22.3 patch recipes, without the 4.23 changes, and set the Camel and Camel Spring Boot versions to 4.22.3 (the `camel4.22-lts-version` property). Camel Spring Boot 4.22.x is on Spring Boot 4.1, while the latest release is on 4.2, so the Spring Boot aggregate has Spring targets of its own (`spring-boot-4.22-lts-version` and the versions synced from its BOM), which the Spring Boot 3 to 4 migration chained through `camel419` targets as well; `CamelSpringBoot422LtsVersionTest` checks that a 4.22 LTS project stays on the 4.1 line. `CamelUpdate422LtsTestSuite` runs the 4.0 to 4.22.3 tests against the core aggregate.
 
 == 4.23.0
 

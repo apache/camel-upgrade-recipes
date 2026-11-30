@@ -87,6 +87,40 @@ recipeList:
       groupId: org.springframework.boot
       artifactId: spring-boot-starter-parent
       newVersion: @spring-boot-version@
+  # The Spring migrations chained through camel419 stop at the 4.22 LTS line (see spring-boot-3-to-4.yaml): move the
+  # properties they set, and the Spring Security and Spring Batch dependencies, on to the latest line
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring-boot.version
+      newValue: @spring-boot-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring.version
+      newValue: @springframework-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring-framework.version
+      newValue: @springframework-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: springframework-version
+      newValue: @springframework-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring-security.version
+      newValue: @spring-security-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring-security-version
+      newValue: @spring-security-version@
+  - org.openrewrite.maven.UpgradeDependencyVersion:
+      groupId: org.springframework.security
+      artifactId: "*"
+      newVersion: @spring-security-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring-batch.version
+      newValue: @spring-batch-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring-batch-version
+      newValue: @spring-batch-version@
+  - org.openrewrite.maven.UpgradeDependencyVersion:
+      groupId: org.springframework.batch
+      artifactId: "*"
+      newVersion: @spring-batch-version@
   # Camel 4.24 requires Java 21, after the Java 17 step of the Spring Boot 3 to 4 migration
   - org.apache.camel.upgrade.UpgradeToJava21
   - org.apache.camel.upgrade.JavaVersion21

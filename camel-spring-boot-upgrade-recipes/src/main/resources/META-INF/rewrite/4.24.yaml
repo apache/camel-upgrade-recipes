@@ -23,6 +23,7 @@ recipeList:
   - org.apache.camel.upgrade.camel423.CamelSpringBootMigrationRecipe
   - org.apache.camel.upgrade.camel424.CamelMigrationRecipe
   - org.apache.camel.upgrade.camel424.removedComponentStarters
+  - org.apache.camel.upgrade.camel424.migrateSpringRabbitMqStarter
 ---
 ## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_24.adoc#camel-ognl-removed
 type: specs.openrewrite.org/v1beta/recipe
@@ -33,3 +34,27 @@ recipeList:
   - org.openrewrite.maven.RemoveDependency:
       groupId: org.apache.camel.springboot
       artifactId: camel-ognl-starter
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_24.adoc#camel-spring-rabbitmq-starter---the-rabbitmq-connection-factory-comes-from-spring-boot-rabbitmq
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel424.migrateSpringRabbitMqStarter
+displayName: Replace spring-boot-starter-amqp with spring-boot-starter-rabbitmq for camel-spring-rabbitmq-starter
+description: >-
+  In Spring Boot 4.2 the RabbitMQ auto-configuration moved to spring-boot-rabbitmq, and spring-boot-starter-amqp
+  brings the generic AMQP 1.0 client instead. Before the upgrade a module with camel-spring-rabbitmq-starter used
+  spring-boot-starter-amqp for the RabbitMQ ConnectionFactory, so it is replaced with spring-boot-starter-rabbitmq
+  (camel-spring-rabbitmq-starter 4.24 depends on spring-boot-rabbitmq already).
+preconditions:
+  # FindDependency marks the pom that declares the starter, so only that module is rewritten
+  - org.openrewrite.maven.search.FindDependency:
+      groupId: org.apache.camel.springboot
+      artifactId: camel-spring-rabbitmq-starter
+recipeList:
+  - org.openrewrite.maven.ChangeDependencyGroupIdAndArtifactId:
+      oldGroupId: org.springframework.boot
+      oldArtifactId: spring-boot-starter-amqp
+      newGroupId: org.springframework.boot
+      newArtifactId: spring-boot-starter-rabbitmq
+      # spring-boot-starter-rabbitmq is new in Spring Boot 4.2, so an explicit 4.1 version cannot be kept; camel424 is
+      # chained by the latest aggregate only, whose Spring Boot target this is
+      newVersion: @spring-boot-version@

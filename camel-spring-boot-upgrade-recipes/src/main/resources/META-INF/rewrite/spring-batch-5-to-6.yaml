@@ -25,15 +25,15 @@ recipeList:
   # Update Spring Batch version property
   - org.openrewrite.maven.ChangePropertyValue:
       key: spring-batch.version
-      newValue: ${spring-batch-version}
+      newValue: ${spring-batch-4.22-lts-version}
   - org.openrewrite.maven.ChangePropertyValue:
       key: spring-batch-version
-      newValue: ${spring-batch-version}
+      newValue: ${spring-batch-4.22-lts-version}
   # Update Spring Batch dependencies
   - org.openrewrite.maven.UpgradeDependencyVersion:
       groupId: org.springframework.batch
       artifactId: "*"
-      newVersion: ${spring-batch-version}
+      newVersion: ${spring-batch-4.22-lts-version}
   # Migrate moved and renamed APIs
   - org.apache.camel.upgrade.spring.SpringBatch6MovedAPIs
   - org.apache.camel.upgrade.spring.SpringBatch6RenamedAPIs

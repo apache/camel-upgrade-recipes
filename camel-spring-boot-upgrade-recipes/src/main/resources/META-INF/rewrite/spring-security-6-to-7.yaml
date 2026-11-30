@@ -24,12 +24,12 @@ recipeList:
   # Update Spring Security version property
   - org.openrewrite.maven.ChangePropertyValue:
       key: spring-security.version
-      newValue: ${spring-security-version}
+      newValue: ${spring-security-4.22-lts-version}
   - org.openrewrite.maven.ChangePropertyValue:
       key: spring-security-version
-      newValue: ${spring-security-version}
+      newValue: ${spring-security-4.22-lts-version}
   # Update Spring Security dependencies
   - org.openrewrite.maven.UpgradeDependencyVersion:
       groupId: org.springframework.security
       artifactId: "*"
-      newVersion: ${spring-security-version}
+      newVersion: ${spring-security-4.22-lts-version}
