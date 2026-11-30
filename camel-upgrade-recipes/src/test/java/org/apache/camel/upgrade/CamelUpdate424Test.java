@@ -267,27 +267,19 @@ public class CamelUpdate424Test implements RewriteTest {
                                 """
                                 import org.bouncycastle.crypto.params.LMOtsParameters;
                                 import org.bouncycastle.crypto.params.LMSigParameters;
-                                import org.bouncycastle.jcajce.spec.LMSKeyGenParameterSpec;
+                                import org.bouncycastle.pqc.jcajce.spec.LMSKeyGenParameterSpec;
 
                                 public class LmsKeys {
                                     LMSKeyGenParameterSpec spec = new LMSKeyGenParameterSpec(LMSigParameters.lms_sha256_n32_h5, LMOtsParameters.sha256_n32_w4);
                                 }
                                 """
                         ),
+                        // the deprecated JCE classes are still in Bouncy Castle 1.87: left to the application
                         //language=java
                         java(
                                 """
                                 import org.bouncycastle.pqc.jcajce.interfaces.XMSSPrivateKey;
                                 import org.bouncycastle.pqc.jcajce.spec.XMSSParameterSpec;
-
-                                public class XmssKeys {
-                                    XMSSParameterSpec spec = XMSSParameterSpec.SHA2_10_256;
-                                    XMSSPrivateKey key;
-                                }
-                                """,
-                                """
-                                import org.bouncycastle.jcajce.interfaces.XMSSPrivateKey;
-                                import org.bouncycastle.jcajce.spec.XMSSParameterSpec;
 
                                 public class XmssKeys {
                                     XMSSParameterSpec spec = XMSSParameterSpec.SHA2_10_256;

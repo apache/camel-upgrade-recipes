@@ -80,14 +80,16 @@ recipeList:
 ## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_24.adoc#bouncy-castle-1-87
 type: specs.openrewrite.org/v1beta/recipe
 name: org.apache.camel.upgrade.camel424.migrateBouncyCastleLms
-displayName: Migrate the Bouncy Castle LMS and XMSS classes used with camel-pqc
+displayName: Migrate the Bouncy Castle LMS parameters used with camel-pqc
 description: >-
-  CAMEL-27309: Bouncy Castle 1.87 removed org.bouncycastle.pqc.crypto.lms.LMSigParameters and LMOtsParameters
-  (now in org.bouncycastle.crypto.params) and deprecated the LMS and XMSS classes of org.bouncycastle.pqc.jcajce.spec
-  and org.bouncycastle.pqc.jcajce.interfaces in favour of the same classes in org.bouncycastle.jcajce.spec and
-  org.bouncycastle.jcajce.interfaces. LMSParameterSpec and LMSHSSParameterSpec have no new counterpart; the
-  LMSParameterSpec getSigParams() and getOtsParams() getters, which returned the removed types, are removed too, in
-  favour of getLMSigParameters() and getLMOtsParameters().
+  CAMEL-27309: Bouncy Castle 1.87 removed org.bouncycastle.pqc.crypto.lms.LMSigParameters and LMOtsParameters, which
+  application code uses to build LMS or HSS keys for camel-pqc; they are now in org.bouncycastle.crypto.params.
+  Changes them, and the LMSParameterSpec getSigParams() and getOtsParams() getters, removed with them, to
+  getLMSigParameters() and getLMOtsParameters(). Only what the Camel upgrade guide names is migrated: the other classes
+  of the removed org.bouncycastle.pqc.crypto.lms and org.bouncycastle.pqc.crypto.xmss packages (the low-level LMS, HSS
+  and XMSS API, moved to org.bouncycastle.crypto.params, .generators and .signers) and the LMS and XMSS classes of
+  org.bouncycastle.pqc.jcajce.spec and .interfaces, which are deprecated but still there, are left to the application,
+  following the Bouncy Castle 1.87 release notes.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.camel
@@ -105,36 +107,6 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.bouncycastle.pqc.crypto.lms.LMOtsParameters
       newFullyQualifiedTypeName: org.bouncycastle.crypto.params.LMOtsParameters
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.LMSKeyGenParameterSpec
-      newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.LMSKeyGenParameterSpec
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.LMSHSSKeyGenParameterSpec
-      newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.LMSHSSKeyGenParameterSpec
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.XMSSParameterSpec
-      newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.XMSSParameterSpec
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.XMSSMTParameterSpec
-      newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.XMSSMTParameterSpec
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.interfaces.LMSKey
-      newFullyQualifiedTypeName: org.bouncycastle.jcajce.interfaces.LMSKey
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.interfaces.LMSPrivateKey
-      newFullyQualifiedTypeName: org.bouncycastle.jcajce.interfaces.LMSPrivateKey
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.interfaces.XMSSKey
-      newFullyQualifiedTypeName: org.bouncycastle.jcajce.interfaces.XMSSKey
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.interfaces.XMSSPrivateKey
-      newFullyQualifiedTypeName: org.bouncycastle.jcajce.interfaces.XMSSPrivateKey
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.interfaces.XMSSMTKey
-      newFullyQualifiedTypeName: org.bouncycastle.jcajce.interfaces.XMSSMTKey
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.interfaces.XMSSMTPrivateKey
-      newFullyQualifiedTypeName: org.bouncycastle.jcajce.interfaces.XMSSMTPrivateKey
 ---
 ## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_24.adoc#camel-ognl-removed
 type: specs.openrewrite.org/v1beta/recipe
