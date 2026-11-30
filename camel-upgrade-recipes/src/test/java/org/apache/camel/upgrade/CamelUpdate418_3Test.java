@@ -576,7 +576,7 @@ public class CamelUpdate418_3Test implements RewriteTest {
         //language=java
         rewriteRun(
                 mavenProject("test-cxf",
-                        CamelTestUtil.pomXmlSpec("camel-cxf-soap", CamelTestUtil.CamelVersion.v4_18_1),
+                        CamelTestUtil.pomXmlSpec("camel-cxf-rest", CamelTestUtil.CamelVersion.v4_18_1),
                         java(
                                 """
                                 import org.apache.camel.builder.RouteBuilder;
@@ -682,7 +682,7 @@ public class CamelUpdate418_3Test implements RewriteTest {
                 spec -> spec.parser(CamelTestUtil.parserFromClasspath(CamelTestUtil.CamelVersion.v4_18_1, "camel-api",
                         "camel-core-model", "camel-support", "camel-endpointdsl")),
                 mavenProject("test-cxf-endpoint-dsl",
-                        CamelTestUtil.pomXmlSpec("camel-cxf-soap", CamelTestUtil.CamelVersion.v4_18_1),
+                        CamelTestUtil.pomXmlSpec("camel-cxf-rest", CamelTestUtil.CamelVersion.v4_18_1),
                         java(
                                 """
                                 import org.apache.camel.builder.endpoint.EndpointRouteBuilder;
@@ -724,7 +724,7 @@ public class CamelUpdate418_3Test implements RewriteTest {
         rewriteRun(
                 spec -> spec.expectedCyclesThatMakeChanges(CamelTestUtil.isRecipeOverridden() ? 1 : 0),
                 mavenProject("test-cxf-migrated",
-                        CamelTestUtil.pomXmlSpec("camel-cxf-soap", CamelTestUtil.CamelVersion.v4_18_3),
+                        CamelTestUtil.pomXmlSpec("camel-cxf-rest", CamelTestUtil.CamelVersion.v4_18_3),
                         java(
                                 """
                                 import org.apache.camel.builder.RouteBuilder;
@@ -779,7 +779,7 @@ public class CamelUpdate418_3Test implements RewriteTest {
         rewriteRun(
                 spec -> spec.expectedCyclesThatMakeChanges(CamelTestUtil.isRecipeOverridden() ? 1 : 0),
                 mavenProject("test-cxf-other-routes",
-                        CamelTestUtil.pomXmlSpec("camel-cxf-soap", CamelTestUtil.CamelVersion.v4_18_1),
+                        CamelTestUtil.pomXmlSpec("camel-cxf-rest", CamelTestUtil.CamelVersion.v4_18_1),
                         java(
                                 """
                                 import org.apache.camel.builder.RouteBuilder;

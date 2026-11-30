@@ -152,11 +152,13 @@ public class FlagHeaderWhenSet extends Recipe {
                 /**
                  * A setHeader call the parser could not attribute, for example because its first argument is a
                  * constant of a component that is not on the classpath of the recipe run, which also leaves the
-                 * calls chained after it without a type. Only a comment is added, so matching the name is enough.
+                 * calls chained after it without a type. Depending on the JDK the call then has no type, or one
+                 * without its parameters. Only a comment is added, so matching the name is enough.
                  */
                 private boolean isUntypedSetHeader(J.MethodInvocation mi) {
-                    return mi.getMethodType() == null && "setHeader".equals(mi.getSimpleName())
-                           && mi.getArguments().size() == 2;
+                    JavaType.Method type = mi.getMethodType();
+                    return "setHeader".equals(mi.getSimpleName()) && mi.getArguments().size() == 2
+                           && (type == null || type.getParameterTypes().size() != 2);
                 }
 
                 private boolean isFlaggedHeader(Expression arg) {
@@ -169,10 +171,11 @@ public class FlagHeaderWhenSet extends Recipe {
                     }
                     JavaType.Variable field = fa.getName().getFieldType();
                     if (field != null && field.getOwner() instanceof JavaType.FullyQualified owner
-                        && !(owner instanceof JavaType.Unknown)) {
-                        return options.constantClass.equals(owner.getFullyQualifiedName());
+                        && options.constantClass.equals(owner.getFullyQualifiedName())) {
+                        return true;
                     }
-                    // the component may not be on the classpath of the recipe run: fall back on the import
+                    // the component may not be on the classpath of the recipe run, and how the parser then types the
+                    // field depends on the JDK: fall back on the simple name of the class and its import
                     return fa.getTarget() instanceof J.Identifier target
                            && options.constantClass.endsWith("." + target.getSimpleName())
                            && ReviewComment.imports(getCursor(), options.constantClass);

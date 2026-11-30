@@ -161,7 +161,9 @@ public class FlagTypeOrMethodUse extends Recipe {
                  * type, on its fully qualified name, or statically imported.
                  */
                 private boolean matchesUntyped(J.MethodInvocation mi) {
-                    if (mi.getMethodType() != null) {
+                    // depending on the JDK, a call that does not resolve has no type, or one without its parameters
+                    JavaType.Method type = mi.getMethodType();
+                    if (type != null && type.getParameterTypes().size() == mi.getArguments().size()) {
                         return false;
                     }
                     String pattern = options.methodPattern.trim();
