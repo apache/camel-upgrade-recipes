@@ -24,7 +24,9 @@
 # migrate was confirmed in the code at the camel-4.18.6 tag.
 #
 # The openstack Swift header rename and the pubnub override channel also ship in Camel 4.22.3 and 4.24.0 (not in
-# 4.23.0), so per RECIPE-CONVENTIONS.md the recipes live here and the camel422_3 chain references them.
+# 4.23.0), so per RECIPE-CONVENTIONS.md the recipes live here and the camel422_3 chain references them. The
+# Bouncy Castle parameter spec migration is shared with 4.22.2 and 4.23.0 (Bouncy Castle 1.86), which reference it
+# through camel422_2.migratePqcParameterSpecs.
 #####
 
 #####
@@ -38,6 +40,7 @@ description: Migrates `camel 4.18.5` application to `camel 4.18.6`.
 recipeList:
   - org.apache.camel.upgrade.camel418_6.upgradeOpenstackSwiftHeaders
   - org.apache.camel.upgrade.camel418_6.upgradePubNubOverrideChannel
+  - org.apache.camel.upgrade.camel418_6.migratePqcParameterSpecs
 ---
 ## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-openstack---the-remaining-swift-header-constants-follow-the-camel-naming-convention
 type: specs.openrewrite.org/v1beta/recipe
@@ -93,3 +96,85 @@ recipeList:
       newConstantName: OVERRIDE_CHANNEL
       oldHeaderNameBuilderMethod: org.apache.camel.builder.endpoint.dsl.PubNubEndpointBuilderFactory.PubNubHeaderNameBuilder pubNubChannel()
       newHeaderNameBuilderMethod: pubNubOverrideChannel
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-pqc---bouncy-castle-185
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel418_6.migratePqcParameterSpecs
+displayName: Migrate the Bouncy Castle Kyber, Dilithium and SPHINCS+ parameter specs used with camel-pqc
+description: >-
+  Camel 4.18.6 moved to Bouncy Castle 1.85, and camel-pqc now runs KYBER, DILITHIUM and SPHINCSPLUS as ML-KEM, ML-DSA
+  and SLH-DSA through the BC provider. Changes KyberParameterSpec, DilithiumParameterSpec and SPHINCSPlusParameterSpec
+  of org.bouncycastle.pqc.jcajce.spec to MLKEMParameterSpec, MLDSAParameterSpec and SLHDSAParameterSpec of
+  org.bouncycastle.jcajce.spec, and their parameter sets to the standardized ones camel-pqc uses (kyber768 to
+  ml_kem_768, dilithium2 to ml_dsa_44, sha2_128s to slh_dsa_sha2_128s, ...). The SPHINCS+ robust and haraka parameter
+  sets have no SLH-DSA counterpart and need a manual fix. Shared with Camel 4.22.2 and 4.23.0 (Bouncy Castle 1.86),
+  where camel422_2.migratePqcParameterSpecs references it; CMCE and Frodo stay on the BCPQC classes in 4.18.6.
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.camel
+      artifactIdPattern: camel-pqc
+recipeList:
+  # the parameter sets first: ReplaceConstantWithAnotherConstant matches on the old type
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.KyberParameterSpec.kyber512
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.MLKEMParameterSpec.ml_kem_512
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.KyberParameterSpec.kyber768
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.MLKEMParameterSpec.ml_kem_768
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.KyberParameterSpec.kyber1024
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.MLKEMParameterSpec.ml_kem_1024
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.DilithiumParameterSpec.dilithium2
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.MLDSAParameterSpec.ml_dsa_44
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.DilithiumParameterSpec.dilithium3
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.MLDSAParameterSpec.ml_dsa_65
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.DilithiumParameterSpec.dilithium5
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.MLDSAParameterSpec.ml_dsa_87
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.sha2_128f
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_sha2_128f
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.sha2_128s
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_sha2_128s
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.sha2_192f
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_sha2_192f
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.sha2_192s
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_sha2_192s
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.sha2_256f
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_sha2_256f
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.sha2_256s
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_sha2_256s
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.shake_128f
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_shake_128f
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.shake_128s
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_shake_128s
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.shake_192f
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_shake_192f
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.shake_192s
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_shake_192s
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.shake_256f
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_shake_256f
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.shake_256s
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_shake_256s
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.KyberParameterSpec
+      newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.MLKEMParameterSpec
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.DilithiumParameterSpec
+      newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.MLDSAParameterSpec
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec
+      newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec

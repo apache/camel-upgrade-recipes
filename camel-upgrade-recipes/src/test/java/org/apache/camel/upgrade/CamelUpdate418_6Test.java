@@ -16,6 +16,7 @@
  */
 package org.apache.camel.upgrade;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.test.RecipeSpec;
@@ -29,15 +30,17 @@ import static org.openrewrite.yaml.Assertions.yaml;
 
 /**
  * Tests for migrating from Camel 4.18.5 to 4.18.6: the remaining camel-openstack Swift header names (CAMEL-25895) and
- * the pubnub override channel (CAMEL-25888), which also ship in 4.22.3 and 4.24.0. The Swift Endpoint DSL header
- * builders and PubNubConstants.CHANNEL are the same in 4.18.5 and 4.22, so the 4.22 jars are on the parser classpath.
+ * the pubnub override channel (CAMEL-25888), which also ship in 4.22.3 and 4.24.0, and the Bouncy Castle 1.85
+ * parameter spec migration of camel-pqc, which 4.22.2 and 4.23.0 reference. The Swift Endpoint DSL header builders and
+ * PubNubConstants.CHANNEL are the same in 4.18.5 and 4.22, so the 4.22 jars are on the parser classpath; Bouncy Castle
+ * 1.85 has both the BCPQC and the BC parameter spec classes.
  */
 public class CamelUpdate418_6Test implements RewriteTest {
 
     @Override
     public void defaults(RecipeSpec spec) {
         CamelTestUtil.recipe(spec, CamelTestUtil.CamelVersion.v4_18_6)
-                .parser(CamelTestUtil.parserFromClasspath(CamelTestUtil.CamelVersion.v4_22, "camel-api", "camel-core-model", "camel-support", "camel-endpointdsl", "camel-pubnub"))
+                .parser(CamelTestUtil.parserFromClasspath(CamelTestUtil.CamelVersion.v4_22, "camel-api", "camel-core-model", "camel-support", "camel-endpointdsl", "camel-pubnub", "bcprov-jdk18on"))
                 .typeValidationOptions(TypeValidation.none());
     }
 
@@ -474,6 +477,89 @@ public class CamelUpdate418_6Test implements RewriteTest {
                                     public void configure() {
                                         from("direct:in").setHeader("CamelPubNubChannel", constant("out")).to("mock:out");
                                     }
+                                }
+                                """
+                        )
+                )
+        );
+    }
+
+    @Test
+    void migratePqcParameterSpecs() {
+        rewriteRun(
+                mavenProject("test-pqc",
+                        CamelTestUtil.pomXmlSpec("camel-pqc", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=java
+                        java(
+                                """
+                                import org.bouncycastle.pqc.jcajce.spec.DilithiumParameterSpec;
+                                import org.bouncycastle.pqc.jcajce.spec.KyberParameterSpec;
+                                import org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec;
+
+                                public class KeyMaterial {
+                                    private DilithiumParameterSpec dilithium = DilithiumParameterSpec.dilithium3;
+                                    private KyberParameterSpec kyber = KyberParameterSpec.kyber768;
+                                    private SPHINCSPlusParameterSpec sphincs = SPHINCSPlusParameterSpec.sha2_128s;
+                                    private SPHINCSPlusParameterSpec sphincsShake = SPHINCSPlusParameterSpec.shake_256f;
+                                }
+                                """,
+                                """
+                                import org.bouncycastle.jcajce.spec.MLDSAParameterSpec;
+                                import org.bouncycastle.jcajce.spec.MLKEMParameterSpec;
+                                import org.bouncycastle.jcajce.spec.SLHDSAParameterSpec;
+
+                                public class KeyMaterial {
+                                    private MLDSAParameterSpec dilithium = MLDSAParameterSpec.ml_dsa_65;
+                                    private MLKEMParameterSpec kyber = MLKEMParameterSpec.ml_kem_768;
+                                    private SLHDSAParameterSpec sphincs = SLHDSAParameterSpec.slh_dsa_sha2_128s;
+                                    private SLHDSAParameterSpec sphincsShake = SLHDSAParameterSpec.slh_dsa_shake_256f;
+                                }
+                                """
+                        )
+                )
+        );
+    }
+
+    @Test
+    void pqcCmceAndFrodoStayOnBcpqcIn4186() {
+        // camel-pqc 4.18.6 still uses the BCPQC CMCE and Frodo classes; only 4.22.2 and 4.23.0 move them, so the
+        // 4.22 LTS and latest chains, which run camel422_2, do migrate them (see CamelUpdate422_2Test)
+        String overridden = System.getProperty(CamelTestUtil.PROPERTY_USE_RECIPE);
+        Assumptions.assumeTrue(!CamelTestUtil.isRecipeOverridden()
+                               || "org.apache.camel.upgrade.Camel418LTSMigrationRecipe".equals(overridden));
+        rewriteRun(
+                spec -> spec.expectedCyclesThatMakeChanges(CamelTestUtil.isRecipeOverridden() ? 1 : 0),
+                mavenProject("test-pqc-kem",
+                        CamelTestUtil.pomXmlSpec("camel-pqc", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=java
+                        java(
+                                """
+                                import org.bouncycastle.pqc.jcajce.spec.CMCEParameterSpec;
+                                import org.bouncycastle.pqc.jcajce.spec.FrodoParameterSpec;
+
+                                public class KemMaterial {
+                                    private CMCEParameterSpec cmce;
+                                    private FrodoParameterSpec frodo;
+                                }
+                                """
+                        )
+                )
+        );
+    }
+
+    @Test
+    void preconditionBlocksPqcSpecsWithoutDependency() {
+        rewriteRun(
+                spec -> spec.expectedCyclesThatMakeChanges(CamelTestUtil.isRecipeOverridden() ? 1 : 0),
+                mavenProject("test-no-pqc",
+                        CamelTestUtil.pomXmlSpec("camel-core", CamelTestUtil.CamelVersion.v4_18_5),
+                        //language=java
+                        java(
+                                """
+                                import org.bouncycastle.pqc.jcajce.spec.KyberParameterSpec;
+
+                                public class KeyMaterial {
+                                    private KyberParameterSpec kyber = KyberParameterSpec.kyber768;
                                 }
                                 """
                         )

@@ -26,7 +26,8 @@ import static org.openrewrite.java.Assertions.mavenProject;
 
 /**
  * Tests for migrating from Camel 4.22.1 to 4.22.2: the Bouncy Castle 1.86 parameter spec classes used with
- * camel-pqc (CAMEL-25468), which also ship in 4.23.0. The 4.18.5 mustache and chunk header renames that the
+ * camel-pqc (CAMEL-25468), which also ship in 4.23.0. The Kyber, Dilithium and SPHINCS+ part is the 4.18.6 recipe,
+ * covered by {@link CamelUpdate418_6Test}. The 4.18.5 mustache and chunk header renames that the
  * 4.22.2 chain references are covered by {@link CamelUpdate418_5Test}.
  */
 public class CamelUpdate422_2Test implements RewriteTest {
@@ -90,6 +91,38 @@ public class CamelUpdate422_2Test implements RewriteTest {
 
                                 public class SignatureMaterial {
                                     private SLHDSAParameterSpec sphincs;
+                                }
+                                """
+                        )
+                )
+        );
+    }
+
+
+    @Test
+    void migratePqcParameterSetsThroughCamel418_6() {
+        // the Kyber, Dilithium and SPHINCS+ part comes from camel418_6.migratePqcParameterSpecs (4.18.6)
+        rewriteRun(
+                mavenProject("test-pqc-parameter-sets",
+                        CamelTestUtil.pomXmlSpec("camel-pqc", CamelTestUtil.CamelVersion.v4_22_1),
+                        //language=java
+                        java(
+                                """
+                                import org.bouncycastle.pqc.jcajce.spec.DilithiumParameterSpec;
+                                import org.bouncycastle.pqc.jcajce.spec.KyberParameterSpec;
+
+                                public class Defaults {
+                                    private DilithiumParameterSpec dilithium = DilithiumParameterSpec.dilithium2;
+                                    private KyberParameterSpec kyber = KyberParameterSpec.kyber1024;
+                                }
+                                """,
+                                """
+                                import org.bouncycastle.jcajce.spec.MLDSAParameterSpec;
+                                import org.bouncycastle.jcajce.spec.MLKEMParameterSpec;
+
+                                public class Defaults {
+                                    private MLDSAParameterSpec dilithium = MLDSAParameterSpec.ml_dsa_44;
+                                    private MLKEMParameterSpec kyber = MLKEMParameterSpec.ml_kem_1024;
                                 }
                                 """
                         )
