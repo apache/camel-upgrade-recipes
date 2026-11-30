@@ -17,10 +17,14 @@
 
 #####
 # Rules coming from https://camel.apache.org/manual/camel-4x-upgrade-guide-4_18.html
-# Specifically changes introduced in 4.18.6 (upgrading from 4.18.5 to 4.18.6), checked against the camel-4.18.6 tag.
+# Specifically changes introduced in 4.18.6 (upgrading from 4.18.5 to 4.18.6).
 #
-# The openstack Swift header rename also ships in Camel 4.22.3 and 4.24.0 (not in 4.23.0), so per
-# RECIPE-CONVENTIONS.md the recipe lives here and the camel422_3 chain references it.
+# The backports keep their upgrade guide notes on camel main: the 4.18.6 section of the guide at the camel-4.18.6
+# tag has 18 items, the one on main 88. The recipes are triaged from the section on main, and each change they
+# migrate was confirmed in the code at the camel-4.18.6 tag.
+#
+# The openstack Swift header rename and the pubnub override channel also ship in Camel 4.22.3 and 4.24.0 (not in
+# 4.23.0), so per RECIPE-CONVENTIONS.md the recipes live here and the camel422_3 chain references them.
 #####
 
 #####
@@ -33,6 +37,7 @@ displayName: Migrates `camel 4.18.5` application to `camel 4.18.6`
 description: Migrates `camel 4.18.5` application to `camel 4.18.6`.
 recipeList:
   - org.apache.camel.upgrade.camel418_6.upgradeOpenstackSwiftHeaders
+  - org.apache.camel.upgrade.camel418_6.upgradePubNubOverrideChannel
 ---
 ## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-openstack---the-remaining-swift-header-constants-follow-the-camel-naming-convention
 type: specs.openrewrite.org/v1beta/recipe
@@ -65,3 +70,26 @@ recipeList:
   - org.openrewrite.java.ChangeMethodName:
       methodPattern: org.apache.camel.builder.endpoint.dsl.SwiftEndpointBuilderFactory.SwiftHeaderNameBuilder xContainerWrite()
       newMethodName: openstackSwiftContainerWrite
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-pubnub---the-producer-uses-its-configured-channel
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel418_6.upgradePubNubOverrideChannel
+displayName: Migrate a set CamelPubNubChannel header to CamelPubNubOverrideChannel
+description: >-
+  CAMEL-25888 (4.18.6, 4.22.3 and 4.24.0): the pubnub producer no longer reads CamelPubNubChannel, which the
+  consumer sets to the channel a message came from; a route picks another channel with CamelPubNubOverrideChannel.
+  Renames the header only where a route sets it (literal, PubNubConstants.CHANNEL, Endpoint DSL pubNubChannel());
+  reads of the consumer header are left alone.
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.camel
+      artifactIdPattern: camel-pubnub
+recipeList:
+  - org.apache.camel.upgrade.camel418_6.RenameHeaderWhenSet:
+      oldHeaderName: CamelPubNubChannel
+      newHeaderName: CamelPubNubOverrideChannel
+      constantClass: org.apache.camel.component.pubnub.PubNubConstants
+      oldConstantName: CHANNEL
+      newConstantName: OVERRIDE_CHANNEL
+      oldHeaderNameBuilderMethod: org.apache.camel.builder.endpoint.dsl.PubNubEndpointBuilderFactory.PubNubHeaderNameBuilder pubNubChannel()
+      newHeaderNameBuilderMethod: pubNubOverrideChannel
