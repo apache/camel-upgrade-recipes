@@ -23,6 +23,8 @@ import org.openrewrite.test.TypeValidation;
 
 import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.java.Assertions.mavenProject;
+import static org.openrewrite.xml.Assertions.xml;
+import static org.openrewrite.yaml.Assertions.yaml;
 
 /**
  * Tests for migrating from Camel 4.18.1 to 4.18.3.
@@ -138,7 +140,7 @@ public class CamelUpdate418_3Test implements RewriteTest {
                             <artifactId>test</artifactId>
                             <version>1.0.0</version>
                             <properties>
-                                <maven.compiler.release>17</maven.compiler.release>
+                                <maven.compiler.release>21</maven.compiler.release>
                             </properties>
                             <repositories>
                                 <repository>
@@ -347,7 +349,7 @@ public class CamelUpdate418_3Test implements RewriteTest {
                             <artifactId>test</artifactId>
                             <version>1.0.0</version>
                             <properties>
-                                <maven.compiler.release>17</maven.compiler.release>
+                                <maven.compiler.release>21</maven.compiler.release>
                             </properties>
                             <dependencies>
                                 <dependency>
@@ -569,5 +571,254 @@ public class CamelUpdate418_3Test implements RewriteTest {
         );
     }
 
+    @Test
+    void cxfHeadersMigrationJava() {
+        //language=java
+        rewriteRun(
+                mavenProject("test-cxf",
+                        CamelTestUtil.pomXmlSpec("camel-cxf-rest", CamelTestUtil.CamelVersion.v4_18_1),
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
 
+                                public class CxfRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("cxf:bean:orderService")
+                                            .choice()
+                                                .when(header("operationName").isEqualTo("placeOrder")).to("direct:place")
+                                            .end()
+                                            .log("operation ${header.operationName} in ${header.operationNamespace}");
+
+                                        from("direct:call")
+                                            .setHeader("operationName", constant("getOrder"))
+                                            .setHeader("operationNamespace", constant("http://example.com/orders"))
+                                            .to("cxf:bean:orderClient");
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                public class CxfRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("cxf:bean:orderService")
+                                            .choice()
+                                                .when(header("CamelCxfOperationName").isEqualTo("placeOrder")).to("direct:place")
+                                            .end()
+                                            .log("operation ${header.CamelCxfOperationName} in ${header.CamelCxfOperationNamespace}");
+
+                                        from("direct:call")
+                                            .setHeader("CamelCxfOperationName", constant("getOrder"))
+                                            .setHeader("CamelCxfOperationNamespace", constant("http://example.com/orders"))
+                                            .to("cxf:bean:orderClient");
+                                    }
+                                }
+                                """
+                        )
+                )
+        );
+    }
+
+    @Test
+    void cxfHeadersMigrationXmlAndYaml() {
+        rewriteRun(
+                mavenProject("test-cxf-dsl",
+                        CamelTestUtil.pomXmlSpec("camel-cxf-rest", CamelTestUtil.CamelVersion.v4_18_1),
+                        //language=xml
+                        xml(
+                                """
+                                <routes xmlns="http://camel.apache.org/schema/spring">
+                                    <route>
+                                        <from uri="direct:call"/>
+                                        <setHeader name="operationName">
+                                            <constant>getCustomer</constant>
+                                        </setHeader>
+                                        <to uri="cxfrs:bean:customerClient"/>
+                                    </route>
+                                </routes>
+                                """,
+                                """
+                                <routes xmlns="http://camel.apache.org/schema/spring">
+                                    <route>
+                                        <from uri="direct:call"/>
+                                        <setHeader name="CamelCxfOperationName">
+                                            <constant>getCustomer</constant>
+                                        </setHeader>
+                                        <to uri="cxfrs:bean:customerClient"/>
+                                    </route>
+                                </routes>
+                                """
+                        ),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "cxfrs:bean:customerService"
+                                      steps:
+                                        - toD:
+                                            uri: "direct:${header.operationName}"
+                                """,
+                                """
+                                - route:
+                                    from:
+                                      uri: "cxfrs:bean:customerService"
+                                      steps:
+                                        - toD:
+                                            uri: "direct:${header.CamelCxfOperationName}"
+                                """
+                        )
+                )
+        );
+    }
+
+    @Test
+    void cxfHeadersMigrationEndpointDsl() {
+        //language=java
+        rewriteRun(
+                // camel-endpointdsl 4.0.3 still has the former header name builder methods
+                spec -> spec.parser(CamelTestUtil.parserFromClasspath(CamelTestUtil.CamelVersion.v4_18_1, "camel-api",
+                        "camel-core-model", "camel-support", "camel-endpointdsl")),
+                mavenProject("test-cxf-endpoint-dsl",
+                        CamelTestUtil.pomXmlSpec("camel-cxf-rest", CamelTestUtil.CamelVersion.v4_18_1),
+                        java(
+                                """
+                                import org.apache.camel.builder.endpoint.EndpointRouteBuilder;
+
+                                public class CxfDslRoute extends EndpointRouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from(direct("call"))
+                                            .setHeader(cxf().operationName(), constant("getOrder"))
+                                            .setHeader(cxf().operationNamespace(), constant("http://example.com/orders"))
+                                            .setHeader(cxfrs().operationName(), constant("getCustomer"))
+                                            .to(cxf("bean:orderClient"));
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.builder.endpoint.EndpointRouteBuilder;
+
+                                public class CxfDslRoute extends EndpointRouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from(direct("call"))
+                                            .setHeader(cxf().cxfOperationName(), constant("getOrder"))
+                                            .setHeader(cxf().cxfOperationNamespace(), constant("http://example.com/orders"))
+                                            .setHeader(cxfrs().cxfOperationName(), constant("getCustomer"))
+                                            .to(cxf("bean:orderClient"));
+                                    }
+                                }
+                                """
+                        )
+                )
+        );
+    }
+
+    @Test
+    void cxfHeadersLeaveMigratedFilesAlone() {
+        // a file written for the new names may read an application header named operationName on purpose
+        //language=java
+        rewriteRun(
+                spec -> spec.expectedCyclesThatMakeChanges(CamelTestUtil.isRecipeOverridden() ? 1 : 0),
+                mavenProject("test-cxf-migrated",
+                        CamelTestUtil.pomXmlSpec("camel-cxf-rest", CamelTestUtil.CamelVersion.v4_18_3),
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                public class JmsToCxfRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("jms:queue:orders")
+                                            .setHeader("CamelCxfOperationName", header("operationName"))
+                                            .to("cxf:bean:orderClient");
+                                    }
+                                }
+                                """
+                        ),
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+                                import org.apache.camel.component.cxf.common.message.CxfConstants;
+
+                                public class JmsToCxfConstantRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("jms:queue:invoices")
+                                            .setHeader(CxfConstants.OPERATION_NAME, header("operationName"))
+                                            .to("cxf:bean:invoiceClient");
+                                    }
+                                }
+                                """
+                        ),
+                        java(
+                                """
+                                import org.apache.camel.builder.endpoint.EndpointRouteBuilder;
+
+                                public class JmsToCxfDslRoute extends EndpointRouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from(jms("queue:payments"))
+                                            .setHeader(cxf().cxfOperationName(), header("operationName"))
+                                            .to(cxf("bean:paymentClient"));
+                                    }
+                                }
+                                """
+                        )
+                )
+        );
+    }
+
+    @Test
+    void cxfHeadersLeaveRoutesWithoutCxfAlone() {
+        // a module with camel-cxf may have other routes that use an application header named operationName
+        //language=java
+        rewriteRun(
+                spec -> spec.expectedCyclesThatMakeChanges(CamelTestUtil.isRecipeOverridden() ? 1 : 0),
+                mavenProject("test-cxf-other-routes",
+                        CamelTestUtil.pomXmlSpec("camel-cxf-rest", CamelTestUtil.CamelVersion.v4_18_1),
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                public class DispatchRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("jms:queue:commands")
+                                            .toD("direct:${header.operationName}");
+                                    }
+                                }
+                                """
+                        )
+                )
+        );
+    }
+
+    @Test
+    void preconditionBlocksCxfHeadersWithoutDependency() {
+        //language=java
+        rewriteRun(
+                spec -> spec.expectedCyclesThatMakeChanges(CamelTestUtil.isRecipeOverridden() ? 1 : 0),
+                mavenProject("test-no-cxf",
+                        CamelTestUtil.pomXmlSpec("camel-http", CamelTestUtil.CamelVersion.v4_18_1),
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                public class HttpRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("direct:call")
+                                            .setHeader("operationName", constant("getOrder"))
+                                            .to("http://example.com/orders");
+                                    }
+                                }
+                                """
+                        )
+                )
+        );
+    }
 }

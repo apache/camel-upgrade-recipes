@@ -19,11 +19,8 @@
 # Rules coming from https://camel.apache.org/manual/camel-4x-upgrade-guide-4_22.html
 # Specifically changes introduced in 4.22.2 (upgrading from 4.22.1 to 4.22.2)
 #
-# This patch recipe is referenced from org.apache.camel.upgrade.camel423.CamelMigrationRecipe,
-# the next main-version recipe, per RECIPE-CONVENTIONS.md. The 4.22 LTS aggregate is tracked
-# separately (https://github.com/apache/camel-upgrade-recipes/issues/129); until it exists, a
-# 4.22.1 to 4.22.2 patch upgrade is run directly with
-# -Drewrite.activeRecipes=org.apache.camel.upgrade.camel422_2.CamelMigrationRecipe.
+# Referenced from org.apache.camel.upgrade.camel423.CamelMigrationRecipe and
+# org.apache.camel.upgrade.Camel422LTSMigrationRecipe (4.22LTS.yaml), per RECIPE-CONVENTIONS.md.
 #####
 
 #####
@@ -47,28 +44,23 @@ displayName: Migrate the removed Bouncy Castle BCPQC parameter spec classes used
 description: >-
   Camel 4.22.2 and 4.23.0 moved to Bouncy Castle 1.86, which removed the legacy org.bouncycastle.pqc.jcajce.spec
   parameter spec classes. Changes them to the org.bouncycastle.jcajce.spec classes of the BC provider:
-  CMCEParameterSpec, FrodoParameterSpec to FrodoKEMParameterSpec, KyberParameterSpec to MLKEMParameterSpec,
-  DilithiumParameterSpec to MLDSAParameterSpec and SPHINCSPlusParameterSpec to SLHDSAParameterSpec. The static
-  parameter-set fields of the new classes carry the standardized names (for example MLKEMParameterSpec.ml_kem_768
-  instead of KyberParameterSpec.kyber768), so field references still need a manual fix-up. PicnicParameterSpec,
+  CMCEParameterSpec, FrodoParameterSpec to FrodoKEMParameterSpec, and through the 4.18.6 recipe
+  camel418_6.migratePqcParameterSpecs (Camel 4.18.6 made the same move on Bouncy Castle 1.85) KyberParameterSpec to
+  MLKEMParameterSpec, DilithiumParameterSpec to MLDSAParameterSpec and SPHINCSPlusParameterSpec to
+  SLHDSAParameterSpec, with their parameter sets (for example KyberParameterSpec.kyber768 to
+  MLKEMParameterSpec.ml_kem_768). The CMCE and Frodo parameter-set fields keep their names in the new classes; the
+  SPHINCS+ robust and haraka ones have no SLH-DSA counterpart and need a manual fix-up. PicnicParameterSpec,
   PQCSignatureAlgorithms.PICNIC and PQCDefaultPicnicMaterial have no replacement.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.camel
       artifactIdPattern: camel-pqc
 recipeList:
+  ## inherited from patch recipe: the Kyber, Dilithium and SPHINCS+ migration also ships in 4.18.6
+  - org.apache.camel.upgrade.camel418_6.migratePqcParameterSpecs
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.CMCEParameterSpec
       newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.CMCEParameterSpec
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.FrodoParameterSpec
       newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.FrodoKEMParameterSpec
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.KyberParameterSpec
-      newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.MLKEMParameterSpec
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.DilithiumParameterSpec
-      newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.MLDSAParameterSpec
-  - org.openrewrite.java.ChangeType:
-      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec
-      newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec

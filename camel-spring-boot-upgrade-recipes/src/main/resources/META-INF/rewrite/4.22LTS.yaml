@@ -19,7 +19,7 @@ type: specs.openrewrite.org/v1beta/recipe
 name: org.apache.camel.upgrade.CamelSpringBoot422LTSMigrationRecipe
 displayName: Migrate to Camel Spring Boot 4.22 LTS
 description: >-
-  Migrates Camel Spring Boot applications to 4.22 LTS and Spring Boot @spring-boot-version@.
+  Migrates Camel Spring Boot applications to 4.22 LTS and Spring Boot @spring-boot-4.22-lts-version@.
   This recipe aggregates all migration steps from 4.9 to @camel4.22-lts-version@.
 recipeList:
   # The target-version bumps run first, as in latest.yaml, so that the version recipes below add
@@ -64,30 +64,33 @@ recipeList:
   - org.openrewrite.maven.ChangePropertyValue:
       key: camel.springboot.version
       newValue: @camel4.22-lts-version@
+  - org.apache.camel.upgrade.camel422_3.CamelMigrationRecipe
   - org.apache.camel.upgrade.camel422_2.CamelMigrationRecipe
   - org.apache.camel.upgrade.camel422_1.CamelMigrationRecipe
   - org.apache.camel.upgrade.camel422.CamelSpringBootMigrationRecipe
-  # Camel Spring Boot 4.22.x runs on the same Spring Boot line as the latest release, so the
-  # Spring targets are shared with latest.yaml: the Spring Boot 3 to 4 migration chained through
-  # camel419.CamelSpringBootMigrationRecipe already moves to those versions.
-  # CamelSpringBoot422LtsVersionTest fails once the latest Spring Boot line moves on.
+  # Camel Spring Boot 4.22.x runs on Spring Boot 4.1, while the latest release is on a newer line, so
+  # the 4.22 LTS line has Spring targets of its own. The Spring Boot 3 to 4 migration chained through
+  # camel419.CamelSpringBootMigrationRecipe moves to these same versions (see spring-boot-3-to-4.yaml).
   - org.openrewrite.maven.UpgradeDependencyVersion:
       groupId: org.springframework.boot
       artifactId: "*"
-      newVersion: @spring-boot-version@
+      newVersion: @spring-boot-4.22-lts-version@
       overrideManagedVersion: false
   - org.openrewrite.maven.ChangePropertyValue:
       key: spring-boot-version
-      newValue: @spring-boot-version@
+      newValue: @spring-boot-4.22-lts-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring-boot.version
+      newValue: @spring-boot-4.22-lts-version@
   - org.openrewrite.maven.UpgradePluginVersion:
       groupId: org.springframework.boot
       artifactId: spring-boot-maven-plugin
-      newVersion: @spring-boot-version@
+      newVersion: @spring-boot-4.22-lts-version@
   - org.openrewrite.maven.UpgradeDependencyVersion:
       groupId: org.springframework
       artifactId: "*"
-      newVersion: @springframework-version@
+      newVersion: @springframework-4.22-lts-version@
   - org.openrewrite.maven.UpgradeParentVersion:
       groupId: org.springframework.boot
       artifactId: spring-boot-starter-parent
-      newVersion: @spring-boot-version@
+      newVersion: @spring-boot-4.22-lts-version@

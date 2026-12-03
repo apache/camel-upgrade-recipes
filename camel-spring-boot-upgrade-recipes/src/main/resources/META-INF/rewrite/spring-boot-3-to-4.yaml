@@ -20,6 +20,10 @@ type: specs.openrewrite.org/v1beta/recipe
 name: org.apache.camel.upgrade.spring.UpgradeSpringBoot3To4
 displayName: Upgrade Spring Boot from 3.* to 4.*
 description: Upgrades Spring Boot dependencies from 3.* to 4.* based on https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide.
+# The Spring Boot 4 targets are those of the 4.22 LTS line (spring-boot-4.22-lts-version): this recipe is chained by
+# camel419.CamelSpringBootMigrationRecipe, so the 4.22 LTS aggregate runs it too, and UpgradeDependencyVersion never
+# downgrades. The latest aggregate moves on to its own Spring targets afterwards. The same goes for the Spring
+# Framework, Spring Security and Spring Batch migrations.
 recipeList:
   # Update Java version to 17 (minimum for Spring Boot 4)
   - org.apache.camel.upgrade.UpgradeToJava17
@@ -27,23 +31,23 @@ recipeList:
   # Update Spring Boot version property
   - org.openrewrite.maven.ChangePropertyValue:
       key: spring-boot.version
-      newValue: ${spring-boot-version}
+      newValue: ${spring-boot-4.22-lts-version}
   - org.openrewrite.maven.ChangePropertyValue:
       key: spring-boot-version
-      newValue: ${spring-boot-version}
+      newValue: ${spring-boot-4.22-lts-version}
   # Update parent POM version
   - org.openrewrite.maven.ChangeParentPom:
       oldGroupId: org.springframework.boot
       oldArtifactId: spring-boot-starter-parent
-      newVersion: ${spring-boot-version}
+      newVersion: ${spring-boot-4.22-lts-version}
       allowVersionDowngrades: false
   # Update Spring Boot dependencies
   - org.openrewrite.maven.UpgradeDependencyVersion:
       groupId: org.springframework.boot
       artifactId: "*"
-      newVersion: ${spring-boot-version}
+      newVersion: ${spring-boot-4.22-lts-version}
   # Update Spring Boot Maven Plugin
   - org.openrewrite.maven.UpgradePluginVersion:
       groupId: org.springframework.boot
       artifactId: spring-boot-maven-plugin
-      newVersion: ${spring-boot-version}
+      newVersion: ${spring-boot-4.22-lts-version}

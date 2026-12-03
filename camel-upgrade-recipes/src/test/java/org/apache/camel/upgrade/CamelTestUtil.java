@@ -62,13 +62,16 @@ public class CamelTestUtil {
         v4_18_3(4, 18, 3, true),
         v4_18_4(4, 18, 4, true),
         v4_18_5(4, 18, 5, true),
+        v4_18_6(4, 18, 6, true),
         v4_19(4, 19, 0),
         v4_20(4, 20, 0),
         v4_21(4, 21, 0),
         v4_22(4, 22, 0),
         v4_22_1(4, 22, 1, true),
         v4_22_2(4, 22, 2, true),
-        v4_23(4, 23, 0);
+        v4_22_3(4, 22, 3, true),
+        v4_23(4, 23, 0),
+        v4_24(4, 24, 0);
 
         private int major;
         private int minor;
@@ -219,7 +222,7 @@ public class CamelTestUtil {
                     <artifactId>test</artifactId>
                     <version>1.0.0</version>
                     <properties>                                                                                     \s
-                        <maven.compiler.release>17</maven.compiler.release>                                          \s
+                        <maven.compiler.release>21</maven.compiler.release>                                          \s
                     </properties>
                     <dependencies>
                         <dependency>
