@@ -16,7 +16,6 @@
  */
 package org.apache.camel.upgrade;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.java.JavaParser;
@@ -27,6 +26,7 @@ import org.openrewrite.test.TypeValidation;
 
 import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.java.Assertions.mavenProject;
+import static org.openrewrite.java.Assertions.srcMainJava;
 import static org.openrewrite.maven.Assertions.pomXml;
 import static org.openrewrite.properties.Assertions.properties;
 import static org.openrewrite.xml.Assertions.xml;
@@ -541,7 +541,6 @@ public class CamelUpdate424Test implements RewriteTest {
         );
     }
 
-    @Disabled("needs the Camel 4.24.0 artifacts on Maven Central or the 4.24.0 staging repository")
     @Test
     void migrateWolfDefenderArtifact() {
         //language=xml
@@ -585,7 +584,6 @@ public class CamelUpdate424Test implements RewriteTest {
         );
     }
 
-    @Disabled("needs the Camel 4.24.0 artifacts on Maven Central or the 4.24.0 staging repository")
     @Test
     void addSemanticTypesafeAiWhenAdapterIsUsed() {
         rewriteRun(
@@ -620,20 +618,21 @@ public class CamelUpdate424Test implements RewriteTest {
                                     <dependencies>
                                         <dependency>
                                             <groupId>org.apache.camel</groupId>
-                                            <artifactId>camel-typesafe-ai</artifactId>
-                                            <version>4.23.0</version>
+                                            <artifactId>camel-semantic-typesafe-ai</artifactId>
+                                            <version>4.24.0</version>
                                         </dependency>
                                         <dependency>
                                             <groupId>org.apache.camel</groupId>
-                                            <artifactId>camel-semantic-typesafe-ai</artifactId>
-                                            <version>4.24.0</version>
+                                            <artifactId>camel-typesafe-ai</artifactId>
+                                            <version>4.23.0</version>
                                         </dependency>
                                     </dependencies>
                                 </project>
                                 """
                         ),
+                        // AddDependency's onlyIfUsing only counts Java files in a source set, as in a real Maven project
                         //language=java
-                        java(
+                        srcMainJava(java(
                                 """
                                 import org.apache.camel.component.typesafeai.TypeSafeAiSemanticAdapter;
 
@@ -641,7 +640,7 @@ public class CamelUpdate424Test implements RewriteTest {
                                     TypeSafeAiSemanticAdapter adapter;
                                 }
                                 """
-                        )
+                        ))
                 )
         );
     }
@@ -672,12 +671,12 @@ public class CamelUpdate424Test implements RewriteTest {
                                 """
                         ),
                         //language=java
-                        java(
+                        srcMainJava(java(
                                 """
                                 public class NoExperts {
                                 }
                                 """
-                        )
+                        ))
                 )
         );
     }
