@@ -311,8 +311,9 @@ description: >-
   headers. Renames the Endpoint DSL header name builder methods (the former ones no longer exist), and the literal
   header names (Java header methods, Simple expressions, XML and YAML DSL); CxfConstants usages need no change. The
   header names are generic, so they are renamed only in a source file that mentions a cxf or cxfrs endpoint and does
-  not look migrated already (it mentions a new name, CxfConstants.OPERATION_NAME or OPERATION_NAMESPACE, or
-  cxfOperationName() / cxfOperationNamespace()), because such a file may read an application header named
+  not look migrated already (it mentions a new name, CxfConstants.OPERATION_NAME or OPERATION_NAMESPACE, a static
+  import of CxfConstants.*, or cxfOperationName() / cxfOperationNamespace()), because such a file may read an
+  application header named
   operationName on purpose, for example to map it to CamelCxfOperationName.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
@@ -324,7 +325,13 @@ recipeList:
         operationName: CamelCxfOperationName
         operationNamespace: CamelCxfOperationNamespace
       requiredText: ["cxf:", "cxfrs:", "cxf(", "cxfrs("]
-      migratedText: [CxfConstants.OPERATION_NAME, CxfConstants.OPERATION_NAMESPACE, "cxfOperationName(", "cxfOperationNamespace("]
+      # a static import of CxfConstants.* makes OPERATION_NAME / OPERATION_NAMESPACE appear without the class name
+      migratedText:
+        - CxfConstants.OPERATION_NAME
+        - CxfConstants.OPERATION_NAMESPACE
+        - org.apache.camel.component.cxf.common.message.CxfConstants.*
+        - cxfOperationName(
+        - cxfOperationNamespace(
   - org.openrewrite.java.ChangeMethodName:
       methodPattern: org.apache.camel.builder.endpoint.dsl.CxfEndpointBuilderFactory.CxfHeaderNameBuilder operationName()
       newMethodName: cxfOperationName

@@ -262,6 +262,14 @@ public class CamelUpdate424Test implements RewriteTest {
 
                                 public class LmsKeys {
                                     LMSKeyGenParameterSpec spec = new LMSKeyGenParameterSpec(LMSigParameters.lms_sha256_n32_h5, LMOtsParameters.sha256_n32_w4);
+
+                                    LMSigParameters sig() {
+                                        return spec.getSigParams();
+                                    }
+
+                                    LMOtsParameters ots() {
+                                        return spec.getOtsParams();
+                                    }
                                 }
                                 """,
                                 """
@@ -271,6 +279,14 @@ public class CamelUpdate424Test implements RewriteTest {
 
                                 public class LmsKeys {
                                     LMSKeyGenParameterSpec spec = new LMSKeyGenParameterSpec(LMSigParameters.lms_sha256_n32_h5, LMOtsParameters.sha256_n32_w4);
+
+                                    LMSigParameters sig() {
+                                        return spec.getLMSigParameters();
+                                    }
+
+                                    LMOtsParameters ots() {
+                                        return spec.getLMOtsParameters();
+                                    }
                                 }
                                 """
                         ),

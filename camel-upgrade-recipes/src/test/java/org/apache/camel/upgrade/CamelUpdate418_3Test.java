@@ -756,6 +756,22 @@ public class CamelUpdate418_3Test implements RewriteTest {
                         ),
                         java(
                                 """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                import static org.apache.camel.component.cxf.common.message.CxfConstants.*;
+
+                                public class JmsToCxfStaticImportRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("jms:queue:refunds")
+                                            .setHeader(OPERATION_NAME, header("operationName"))
+                                            .to("cxf:bean:refundClient");
+                                    }
+                                }
+                                """
+                        ),
+                        java(
+                                """
                                 import org.apache.camel.builder.endpoint.EndpointRouteBuilder;
 
                                 public class JmsToCxfDslRoute extends EndpointRouteBuilder {
@@ -764,6 +780,56 @@ public class CamelUpdate418_3Test implements RewriteTest {
                                         from(jms("queue:payments"))
                                             .setHeader(cxf().cxfOperationName(), header("operationName"))
                                             .to(cxf("bean:paymentClient"));
+                                    }
+                                }
+                                """
+                        )
+                )
+        );
+    }
+
+    @Test
+    void cxfHeadersRenamedDespiteAnotherConstantsWildcardImport() {
+        // only a wildcard import of the Camel CxfConstants counts as migrated, not of a class with a similar name
+        //language=java
+        rewriteRun(
+                mavenProject("test-cxf-other-constants",
+                        CamelTestUtil.pomXmlSpec("camel-cxf-rest", CamelTestUtil.CamelVersion.v4_18_1),
+                        java(
+                                """
+                                package example;
+
+                                public class LegacyCxfConstants {
+                                    public static final String ORDERS = "direct:orders";
+                                }
+                                """
+                        ),
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                import static example.LegacyCxfConstants.*;
+
+                                public class LegacyCxfRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from(ORDERS)
+                                            .setHeader("operationName", constant("getOrder"))
+                                            .to("cxf:bean:orderClient");
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                import static example.LegacyCxfConstants.*;
+
+                                public class LegacyCxfRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from(ORDERS)
+                                            .setHeader("CamelCxfOperationName", constant("getOrder"))
+                                            .to("cxf:bean:orderClient");
                                     }
                                 }
                                 """

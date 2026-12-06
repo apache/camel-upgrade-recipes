@@ -38,9 +38,9 @@ import org.openrewrite.xml.tree.Xml;
 import org.openrewrite.yaml.tree.Yaml;
 
 /**
- * Adds a review comment in front of code a migration cannot rewrite safely, once: a comment carrying the same JIRA
- * key (the start of the comment text) is not added again, even if it was edited, so the recipes can run on every
- * upgrade.
+ * Adds a review comment in front of code a migration cannot rewrite safely, once: where a comment there contains the
+ * JIRA key the comment text starts with, immediately followed by a colon ({@code CAMEL-27160:}), it is not added
+ * again, even if that comment was edited, so the recipes can run on every upgrade.
  */
 final class ReviewComment {
 

@@ -84,12 +84,13 @@ displayName: Migrate the Bouncy Castle LMS parameters used with camel-pqc
 description: >-
   CAMEL-27309: Bouncy Castle 1.87 removed org.bouncycastle.pqc.crypto.lms.LMSigParameters and LMOtsParameters, which
   application code uses to build LMS or HSS keys for camel-pqc; they are now in org.bouncycastle.crypto.params.
-  Changes them, and the LMSParameterSpec getSigParams() and getOtsParams() getters, removed with them, to
-  getLMSigParameters() and getLMOtsParameters(). Only what the Camel upgrade guide names is migrated: the other classes
-  of the removed org.bouncycastle.pqc.crypto.lms and org.bouncycastle.pqc.crypto.xmss packages (the low-level LMS, HSS
-  and XMSS API, moved to org.bouncycastle.crypto.params, .generators and .signers) and the LMS and XMSS classes of
-  org.bouncycastle.pqc.jcajce.spec and .interfaces, which are deprecated but still there, are left to the application,
-  following the Bouncy Castle 1.87 release notes.
+  Changes them, and the LMSParameterSpec and LMSKeyGenParameterSpec getSigParams() and getOtsParams() getters, removed
+  with them, to getLMSigParameters() and getLMOtsParameters(); a subclass overriding one of these getters is left to the
+  application (its @Override no longer compiles with 1.87). Only what the Camel upgrade guide names is migrated: the
+  other classes of the removed org.bouncycastle.pqc.crypto.lms and org.bouncycastle.pqc.crypto.xmss packages (the
+  low-level LMS, HSS and XMSS API, moved to org.bouncycastle.crypto.params, .generators and .signers) and the LMS and
+  XMSS classes of org.bouncycastle.pqc.jcajce.spec and .interfaces, which are deprecated but still there, are left to
+  the application, following the Bouncy Castle 1.87 release notes.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.camel
@@ -100,6 +101,12 @@ recipeList:
       newMethodName: getLMSigParameters
   - org.openrewrite.java.ChangeMethodName:
       methodPattern: org.bouncycastle.pqc.jcajce.spec.LMSParameterSpec getOtsParams()
+      newMethodName: getLMOtsParameters
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.bouncycastle.pqc.jcajce.spec.LMSKeyGenParameterSpec getSigParams()
+      newMethodName: getLMSigParameters
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.bouncycastle.pqc.jcajce.spec.LMSKeyGenParameterSpec getOtsParams()
       newMethodName: getLMOtsParameters
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.bouncycastle.pqc.crypto.lms.LMSigParameters
