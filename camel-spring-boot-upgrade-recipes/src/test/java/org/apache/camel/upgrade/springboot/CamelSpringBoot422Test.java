@@ -46,7 +46,7 @@ class CamelSpringBoot422Test implements RewriteTest {
                             <artifactId>test</artifactId>
                             <version>1.0.0</version>
                             <properties>
-                                <maven.compiler.release>17</maven.compiler.release>
+                                <maven.compiler.release>21</maven.compiler.release>
                             </properties>
                             <dependencies>
                                 <dependency>
@@ -63,7 +63,7 @@ class CamelSpringBoot422Test implements RewriteTest {
                             <artifactId>test</artifactId>
                             <version>1.0.0</version>
                             <properties>
-                                <maven.compiler.release>17</maven.compiler.release>
+                                <maven.compiler.release>21</maven.compiler.release>
                             </properties>
                             <dependencies>
                                 <dependency>
@@ -91,7 +91,7 @@ class CamelSpringBoot422Test implements RewriteTest {
                             <artifactId>test</artifactId>
                             <version>1.0.0</version>
                             <properties>
-                                <maven.compiler.release>17</maven.compiler.release>
+                                <maven.compiler.release>21</maven.compiler.release>
                             </properties>
                             <dependencies>
                                 <dependency>
@@ -113,13 +113,13 @@ class CamelSpringBoot422Test implements RewriteTest {
                             <artifactId>test</artifactId>
                             <version>1.0.0</version>
                             <properties>
-                                <maven.compiler.release>17</maven.compiler.release>
+                                <maven.compiler.release>21</maven.compiler.release>
                             </properties>
                             <dependencies>
                                 <dependency>
                                     <groupId>org.springframework.boot</groupId>
                                     <artifactId>spring-boot-starter</artifactId>
-                                    <version>4.1.2</version>
+                                    <version>4.1.3</version>
                                 </dependency>
                                 <dependency>
                                     <groupId>org.apache.camel.springboot</groupId>
@@ -144,7 +144,7 @@ class CamelSpringBoot422Test implements RewriteTest {
                             <artifactId>test</artifactId>
                             <version>1.0.0</version>
                             <properties>
-                                <maven.compiler.release>17</maven.compiler.release>
+                                <maven.compiler.release>21</maven.compiler.release>
                             </properties>
                             <dependencies>
                                 <dependency>
@@ -171,13 +171,13 @@ class CamelSpringBoot422Test implements RewriteTest {
                             <artifactId>test</artifactId>
                             <version>1.0.0</version>
                             <properties>
-                                <maven.compiler.release>17</maven.compiler.release>
+                                <maven.compiler.release>21</maven.compiler.release>
                             </properties>
                             <dependencies>
                                 <dependency>
                                     <groupId>org.springframework.boot</groupId>
                                     <artifactId>spring-boot-starter</artifactId>
-                                    <version>4.1.2</version>
+                                    <version>4.1.3</version>
                                 </dependency>
                                 <dependency>
                                     <groupId>org.apache.camel.springboot</groupId>
@@ -206,7 +206,7 @@ class CamelSpringBoot422Test implements RewriteTest {
                             <artifactId>test</artifactId>
                             <version>1.0.0</version>
                             <properties>
-                                <maven.compiler.release>17</maven.compiler.release>
+                                <maven.compiler.release>21</maven.compiler.release>
                             </properties>
                             <dependencies>
                                 <dependency>
@@ -240,7 +240,7 @@ class CamelSpringBoot422Test implements RewriteTest {
                             <version>1.0.0</version>
                             <properties>
                                 <camel.version>4.18.0</camel.version>
-                                <maven.compiler.release>17</maven.compiler.release>
+                                <maven.compiler.release>21</maven.compiler.release>
                             </properties>
                             <dependencies>
                                 <dependency>

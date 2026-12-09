@@ -66,7 +66,7 @@ recipeList:
   - org.openrewrite.maven.ChangePropertyValue:
       key: camel.springboot.version
       newValue: @camel-spring-boot-version@
-  - org.apache.camel.upgrade.camel423.CamelSpringBootMigrationRecipe
+  - org.apache.camel.upgrade.camel424.CamelSpringBootMigrationRecipe
   - org.openrewrite.maven.UpgradeDependencyVersion:
       groupId: org.springframework.boot
       artifactId: "*"
@@ -87,3 +87,42 @@ recipeList:
       groupId: org.springframework.boot
       artifactId: spring-boot-starter-parent
       newVersion: @spring-boot-version@
+  # The Spring migrations chained through camel419 stop at the 4.22 LTS line (see spring-boot-3-to-4.yaml): move the
+  # properties they set, and the Spring Security and Spring Batch dependencies, on to the latest line
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring-boot.version
+      newValue: @spring-boot-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring.version
+      newValue: @springframework-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring-framework.version
+      newValue: @springframework-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: springframework-version
+      newValue: @springframework-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring-security.version
+      newValue: @spring-security-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring-security-version
+      newValue: @spring-security-version@
+  - org.openrewrite.maven.UpgradeDependencyVersion:
+      groupId: org.springframework.security
+      artifactId: "*"
+      newVersion: @spring-security-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring-batch.version
+      newValue: @spring-batch-version@
+  - org.openrewrite.maven.ChangePropertyValue:
+      key: spring-batch-version
+      newValue: @spring-batch-version@
+  - org.openrewrite.maven.UpgradeDependencyVersion:
+      groupId: org.springframework.batch
+      artifactId: "*"
+      newVersion: @spring-batch-version@
+  # spring-boot-starter-rabbitmq is new in Spring Boot 4.2: swap the starter once the Spring Boot version is there
+  - org.apache.camel.upgrade.camel424.migrateSpringRabbitMqStarter
+  # Camel 4.24 requires Java 21, after the Java 17 step of the Spring Boot 3 to 4 migration
+  - org.apache.camel.upgrade.UpgradeToJava21
+  - org.apache.camel.upgrade.JavaVersion21

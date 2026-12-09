@@ -1,0 +1,302 @@
+#
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.
+# The ASF licenses this file to You under the Apache License, Version 2.0
+# (the "License"); you may not use this file except in compliance with
+# the License.  You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+#####
+# Rules coming from https://camel.apache.org/manual/camel-4x-upgrade-guide-4_18.html
+# Specifically changes introduced in 4.18.6 (upgrading from 4.18.5 to 4.18.6).
+#
+# The backports keep their upgrade guide notes on camel main: the 4.18.6 section of the guide at the camel-4.18.6
+# tag has 18 items, the one on main 88. The recipes are triaged from the section on main, and each change they
+# migrate was confirmed in the code at the camel-4.18.6 tag.
+#
+# The openstack Swift header rename and the pubnub override channel also ship in Camel 4.22.3 and 4.24.0 (not in
+# 4.23.0), so per RECIPE-CONVENTIONS.md the recipes live here and the camel422_3 chain references them. The
+# Bouncy Castle parameter spec migration is shared with 4.22.2 and 4.23.0 (Bouncy Castle 1.86), which reference it
+# through camel422_2.migratePqcParameterSpecs.
+#####
+
+#####
+# Update the Camel project from 4.18.5 to 4.18.6
+#####
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel418_6.CamelMigrationRecipe
+displayName: Migrates `camel 4.18.5` application to `camel 4.18.6`
+description: Migrates `camel 4.18.5` application to `camel 4.18.6`.
+recipeList:
+  - org.apache.camel.upgrade.camel418_6.upgradeOpenstackSwiftHeaders
+  - org.apache.camel.upgrade.camel418_6.upgradePubNubOverrideChannel
+  - org.apache.camel.upgrade.camel418_6.migratePqcParameterSpecs
+  # review comments where nothing can be rewritten safely; these changes also ship in 4.22.3 and 4.24.0
+  - org.apache.camel.upgrade.camel418_6.flagJaxbPartClassHeaders
+  - org.apache.camel.upgrade.camel418_6.flagSmppCredentialHeaders
+  - org.apache.camel.upgrade.camel418_6.flagRedisAggregationRepository
+  - org.apache.camel.upgrade.camel418_6.flagNettyPayloadHelperWithoutEndpoint
+  - org.apache.camel.upgrade.camel418_6.flagDynamicEndpointOptionValues
+  - org.apache.camel.upgrade.camel418_6.flagWhatsAppWebhookWithoutSecret
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-openstack---the-remaining-swift-header-constants-follow-the-camel-naming-convention
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel418_6.upgradeOpenstackSwiftHeaders
+displayName: Migrate the remaining camel-openstack Swift header names
+description: >-
+  CAMEL-25895: the SwiftConstants CONTAINER_METADATA_PREFIX, VERSIONS_LOCATION, CONTAINER_READ and CONTAINER_WRITE
+  header values are renamed to CamelOpenstackSwift*. Renames the literal header names and the Endpoint DSL header
+  name builder methods. Usages of the SwiftConstants fields need no change.
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.camel
+      artifactIdPattern: camel-openstack
+recipeList:
+  - org.apache.camel.upgrade.camel418_3.RenameHeaders:
+      headerMappings:
+        X-Container-Meta-: CamelOpenstackSwiftContainerMetadata
+        X-Versions-Location: CamelOpenstackSwiftVersionsLocation
+        X-Container-Read: CamelOpenstackSwiftContainerRead
+        X-Container-Write: CamelOpenstackSwiftContainerWrite
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.camel.builder.endpoint.dsl.SwiftEndpointBuilderFactory.SwiftHeaderNameBuilder xContainerMeta()
+      newMethodName: openstackSwiftContainerMetadata
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.camel.builder.endpoint.dsl.SwiftEndpointBuilderFactory.SwiftHeaderNameBuilder xVersionsLocation()
+      newMethodName: openstackSwiftVersionsLocation
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.camel.builder.endpoint.dsl.SwiftEndpointBuilderFactory.SwiftHeaderNameBuilder xContainerRead()
+      newMethodName: openstackSwiftContainerRead
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.camel.builder.endpoint.dsl.SwiftEndpointBuilderFactory.SwiftHeaderNameBuilder xContainerWrite()
+      newMethodName: openstackSwiftContainerWrite
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-pubnub---the-producer-uses-its-configured-channel
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel418_6.upgradePubNubOverrideChannel
+displayName: Migrate a set CamelPubNubChannel header to CamelPubNubOverrideChannel
+description: >-
+  CAMEL-25888 (4.18.6, 4.22.3 and 4.24.0): the pubnub producer no longer reads CamelPubNubChannel, which the
+  consumer sets to the channel a message came from; a route picks another channel with CamelPubNubOverrideChannel.
+  Renames the header only where a route sets it (literal, PubNubConstants.CHANNEL, Endpoint DSL pubNubChannel());
+  reads of the consumer header are left alone, so a route that reads CamelPubNubChannel after setting it now gets the
+  channel the consumer set, and needs a review.
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.camel
+      artifactIdPattern: camel-pubnub
+recipeList:
+  - org.apache.camel.upgrade.camel418_6.RenameHeaderWhenSet:
+      oldHeaderName: CamelPubNubChannel
+      newHeaderName: CamelPubNubOverrideChannel
+      constantClass: org.apache.camel.component.pubnub.PubNubConstants
+      oldConstantName: CHANNEL
+      newConstantName: OVERRIDE_CHANNEL
+      oldHeaderNameBuilderMethod: org.apache.camel.builder.endpoint.dsl.PubNubEndpointBuilderFactory.PubNubHeaderNameBuilder pubNubChannel()
+      newHeaderNameBuilderMethod: pubNubOverrideChannel
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-pqc---bouncy-castle-185
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel418_6.migratePqcParameterSpecs
+displayName: Migrate the Bouncy Castle Kyber, Dilithium and SPHINCS+ parameter specs used with camel-pqc
+description: >-
+  Camel 4.18.6 moved to Bouncy Castle 1.85, and camel-pqc now runs KYBER, DILITHIUM and SPHINCSPLUS as ML-KEM, ML-DSA
+  and SLH-DSA through the BC provider. Changes KyberParameterSpec, DilithiumParameterSpec and SPHINCSPlusParameterSpec
+  of org.bouncycastle.pqc.jcajce.spec to MLKEMParameterSpec, MLDSAParameterSpec and SLHDSAParameterSpec of
+  org.bouncycastle.jcajce.spec, and their parameter sets to the standardized ones camel-pqc uses (kyber768 to
+  ml_kem_768, dilithium2 to ml_dsa_44, sha2_128s to slh_dsa_sha2_128s, ...). The SPHINCS+ robust and haraka parameter
+  sets have no SLH-DSA counterpart and need a manual fix. Shared with Camel 4.22.2 and 4.23.0 (Bouncy Castle 1.86),
+  where camel422_2.migratePqcParameterSpecs references it; CMCE and Frodo stay on the BCPQC classes in 4.18.6.
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.camel
+      artifactIdPattern: camel-pqc
+recipeList:
+  # the parameter sets first: ReplaceConstantWithAnotherConstant matches on the old type
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.KyberParameterSpec.kyber512
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.MLKEMParameterSpec.ml_kem_512
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.KyberParameterSpec.kyber768
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.MLKEMParameterSpec.ml_kem_768
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.KyberParameterSpec.kyber1024
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.MLKEMParameterSpec.ml_kem_1024
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.DilithiumParameterSpec.dilithium2
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.MLDSAParameterSpec.ml_dsa_44
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.DilithiumParameterSpec.dilithium3
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.MLDSAParameterSpec.ml_dsa_65
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.DilithiumParameterSpec.dilithium5
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.MLDSAParameterSpec.ml_dsa_87
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.sha2_128f
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_sha2_128f
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.sha2_128s
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_sha2_128s
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.sha2_192f
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_sha2_192f
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.sha2_192s
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_sha2_192s
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.sha2_256f
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_sha2_256f
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.sha2_256s
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_sha2_256s
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.shake_128f
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_shake_128f
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.shake_128s
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_shake_128s
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.shake_192f
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_shake_192f
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.shake_192s
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_shake_192s
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.shake_256f
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_shake_256f
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec.shake_256s
+      fullyQualifiedConstantName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec.slh_dsa_shake_256s
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.KyberParameterSpec
+      newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.MLKEMParameterSpec
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.DilithiumParameterSpec
+      newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.MLDSAParameterSpec
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.bouncycastle.pqc.jcajce.spec.SPHINCSPlusParameterSpec
+      newFullyQualifiedTypeName: org.bouncycastle.jcajce.spec.SLHDSAParameterSpec
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-jaxb---the-part-class-and-namespace-headers-are-used-only-when-allowed
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel418_6.flagJaxbPartClassHeaders
+displayName: Flag the camel-jaxb part class and namespace headers where a route sets them
+description: >-
+  CAMEL-27052 (4.18.6, 4.22.3 and 4.24.0): the JAXB data format uses the CamelJaxbPartClass and CamelJaxbPartNamespace
+  headers only when its new allowPartClassFromHeader option is true. Enabling it would undo the reason of the change,
+  so this adds a review comment where a route sets one of the headers.
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.camel
+      artifactIdPattern: camel-jaxb
+recipeList:
+  - org.apache.camel.upgrade.camel418_6.FlagHeaderWhenSet:
+      headerNames: [CamelJaxbPartClass, CamelJaxbPartNamespace]
+      constantClass: org.apache.camel.converter.jaxb.JaxbConstants
+      constantNames: [JAXB_PART_CLASS, JAXB_PART_NAMESPACE]
+      comment: " CAMEL-27052: since Camel 4.18.6, 4.22.3 and 4.24.0 the JAXB data format ignores this header unless its allowPartClassFromHeader option is true (xml.in/xml.out.allowPartClassFromHeader with REST binding); otherwise its partClass and partNamespace apply."
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-smpp---the-system-id-and-password-headers-need-the-allowsystemidandpasswordfromheaders-option
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel418_6.flagSmppCredentialHeaders
+displayName: Flag the camel-smpp system id and password headers where a route sets them
+description: >-
+  CAMEL-27227 (4.18.6, 4.22.3 and 4.24.0): the smpp producer uses the CamelSmppSystemId and CamelSmppPassword headers
+  only when the new allowSystemIdAndPasswordFromHeaders option is true. Enabling it would undo the reason of the
+  change, so this adds a review comment where a route sets one of the headers.
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.camel
+      artifactIdPattern: camel-smpp
+recipeList:
+  - org.apache.camel.upgrade.camel418_6.FlagHeaderWhenSet:
+      headerNames: [CamelSmppSystemId, CamelSmppPassword]
+      constantClass: org.apache.camel.component.smpp.SmppConstants
+      constantNames: [SYSTEM_ID, PASSWORD]
+      comment: " CAMEL-27227: since Camel 4.18.6, 4.22.3 and 4.24.0 the smpp producer connects with its systemId and password options and ignores this header, which it used only with lazySessionCreation=true and both CamelSmppSystemId and CamelSmppPassword set, unless allowSystemIdAndPasswordFromHeaders=true is set on the endpoint or the component."
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-redis---redisaggregationrepository-stores-exchanges-in-java-serialization-read-through-a-deserialization-filter
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel418_6.flagRedisAggregationRepository
+displayName: Flag RedisAggregationRepository for its new storage format
+description: >-
+  CAMEL-27225 (4.18.6, 4.22.3 and 4.24.0): RedisAggregationRepository stores exchanges in Java serialization, read
+  through a deserialization filter, and does not read the entries stored by older versions. Whether to drain the
+  repository first, or to keep the codec the old entries were written with (the codec of the Redisson client) until
+  they are gone, depends on the deployment, so this adds a review comment where the repository is created or declared
+  as a bean.
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.camel
+      artifactIdPattern: camel-redis
+recipeList:
+  - org.apache.camel.upgrade.camel418_6.FlagTypeOrMethodUse:
+      fullyQualifiedTypeName: org.apache.camel.component.redis.processor.aggregate.RedisAggregationRepository
+      comment: " CAMEL-27225: since Camel 4.18.6, 4.22.3 and 4.24.0 this repository stores exchanges in Java serialization, read through its deserializationFilter, and does not read the entries stored by older versions: complete the aggregations before upgrading, or set its codec to the one the old entries were written with (the codec of the Redisson client, by default new org.redisson.codec.Kryo5Codec()) until they are gone."
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-netty---transferexchange-requires-explicit-endpoint-configuration
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel418_6.flagNettyPayloadHelperWithoutEndpoint
+displayName: Flag the NettyPayloadHelper setIn and setOut calls without an endpoint
+description: >-
+  CAMEL-26587 (4.18.6, 4.22.3 and 4.24.0): NettyPayloadHelper.setIn(Exchange, Object) and setOut(Exchange, Object) are
+  deprecated and no longer unmarshal a DefaultExchangeHolder; the new overloads take the NettyEndpoint, whose
+  transferExchange option decides. Which endpoint to pass is up to the calling code, so this adds a review comment
+  where the old methods are called.
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.camel
+      artifactIdPattern: camel-netty*
+recipeList:
+  - org.apache.camel.upgrade.camel418_6.FlagTypeOrMethodUse:
+      methodPattern: org.apache.camel.component.netty.NettyPayloadHelper setIn(org.apache.camel.Exchange, java.lang.Object)
+      comment: " CAMEL-26587: since Camel 4.18.6, 4.22.3 and 4.24.0 this method no longer unmarshals a DefaultExchangeHolder: call the overload that takes the NettyEndpoint, whose transferExchange option decides."
+  - org.apache.camel.upgrade.camel418_6.FlagTypeOrMethodUse:
+      methodPattern: org.apache.camel.component.netty.NettyPayloadHelper setOut(org.apache.camel.Exchange, java.lang.Object)
+      comment: " CAMEL-26587: since Camel 4.18.6, 4.22.3 and 4.24.0 this method no longer unmarshals a DefaultExchangeHolder: call the overload that takes the NettyEndpoint, whose transferExchange option decides."
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-core---option-values-of-a-dynamic-endpoint-are-bound-as-literal-text
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel418_6.flagDynamicEndpointOptionValues
+displayName: Flag the option values of dynamic endpoints that are now bound as literal text
+description: >-
+  CAMEL-27160 (4.18.6, 4.22.3 and 4.24.0): the options of an endpoint that toD, enrich, pollEnrich, wireTap,
+  recipientList, routingSlip or dynamicRouter compute per message are bound as literal text: a #class: or #property:
+  value is not resolved, and a $simple{...} in RAW() is not evaluated. The replacement (a registered bean referred to
+  with #bean:, or a property placeholder) depends on the application, so this adds a review comment where such a
+  value is written in the uri of one of these EIPs.
+recipeList:
+  - org.apache.camel.upgrade.camel418_6.FlagEndpointUri:
+      eips: [toD, enrich, pollEnrich, wireTap, recipientList, routingSlip, dynamicRouter]
+      uriPattern: '(?:^|[?&])[^=&?]+=#(?:class|property):|RAW[({][^)}]*\$simple\{'
+      comment: " CAMEL-27160: since Camel 4.18.6, 4.22.3 and 4.24.0 the options of an endpoint computed per message are bound as literal text: #class: and #property: values are not resolved, and $simple{...} in RAW() is not evaluated. Register a bean and refer to it with #bean:, or use a {{...}} property placeholder."
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-whatsapp---webhook-events-are-verified-by-default
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel418_6.flagWhatsAppWebhookWithoutSecret
+displayName: Flag the camel-whatsapp webhook consumers without a webhookSecret
+description: >-
+  CAMEL-26281 (4.18.6, 4.22.3 and 4.24.0): a whatsapp webhook now verifies the X-Hub-Signature-256 signature of every
+  event with webhookSecret, and a webhook route without it fails to start. The secret is the app secret of the
+  deployment, so this adds a review comment to a webhook:whatsapp: consumer whose uri or parameters set neither a
+  non-empty webhookSecret nor webhookVerification=false.
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.camel
+      artifactIdPattern: camel-whatsapp
+recipeList:
+  - org.apache.camel.upgrade.camel418_6.FlagEndpointUri:
+      eips: [from]
+      uriPattern: 'webhook:whatsapp:'
+      unlessPattern: '(?:^|[?&]|&amp;)(?:webhookSecret|webhook-secret)=[^&\s]|(?:^|[?&]|&amp;)(?:webhookVerification|webhook-verification)=false'
+      comment: " CAMEL-26281: since Camel 4.18.6, 4.22.3 and 4.24.0 a whatsapp webhook verifies the X-Hub-Signature-256 of every event with webhookSecret and fails to start without it: set webhookSecret to the app secret, or webhookVerification=false to accept unverified events."

@@ -16,6 +16,7 @@
  */
 package org.apache.camel.upgrade.springboot;
 
+import org.apache.camel.upgrade.CamelTestUtil;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.test.RecipeSpec;
@@ -37,13 +38,13 @@ import static org.openrewrite.maven.Assertions.pomXml;
  */
 class CamelSpringBoot422LtsVersionTest implements RewriteTest {
 
-    private static final String LTS_VERSION = "4.22.2";
+    /** The {@code camel4.22-lts-version} property of the parent pom, filtered into versions.properties. */
+    private static final String LTS_VERSION = CamelTestUtil.getCamel422LtsVersion();
 
     /**
-     * Spring Boot line of camel-spring-boot 4.22.x. The aggregate shares its Spring targets with
-     * {@code latest.yaml}; when the latest release moves to a newer Spring Boot line, the 4.22 LTS
-     * aggregate needs Spring targets of its own, and the Spring migration chained through
-     * {@code camel419.CamelSpringBootMigrationRecipe} must no longer pin the latest one.
+     * Spring Boot line of camel-spring-boot 4.22.x ({@code spring-boot-4.22-lts-version}). The latest release is on a
+     * newer line, so this guards that neither the aggregate nor the Spring migration chained through
+     * {@code camel419.CamelSpringBootMigrationRecipe} moves a 4.22 LTS project to the latest Spring Boot.
      */
     private static final String SPRING_BOOT_LINE = "4.1.";
 

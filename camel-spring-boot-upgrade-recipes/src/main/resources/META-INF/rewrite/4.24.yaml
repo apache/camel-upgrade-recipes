@@ -1,0 +1,59 @@
+#
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.
+# The ASF licenses this file to You under the Apache License, Version 2.0
+# (the "License"); you may not use this file except in compliance with
+# the License.  You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel424.CamelSpringBootMigrationRecipe
+displayName: Migrates Camel Spring Boot applications to Camel Spring Boot 4.24
+description: Migrates Camel Spring Boot applications to Camel Spring Boot 4.24.
+recipeList:
+  - org.apache.camel.upgrade.camel423.CamelSpringBootMigrationRecipe
+  - org.apache.camel.upgrade.camel424.CamelMigrationRecipe
+  - org.apache.camel.upgrade.camel424.removedComponentStarters
+  # camel424.migrateSpringRabbitMqStarter needs the Spring Boot 4.2 target, so latest.yaml runs it after its Spring bumps
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_24.adoc#camel-ognl-removed
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel424.removedComponentStarters
+displayName: Remove the starters of components removed in Camel 4.24
+description: camel-ognl-starter was removed in Camel Spring Boot 4.24 together with camel-ognl (CAMEL-24786).
+recipeList:
+  - org.openrewrite.maven.RemoveDependency:
+      groupId: org.apache.camel.springboot
+      artifactId: camel-ognl-starter
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_24.adoc#camel-spring-rabbitmq-starter---the-rabbitmq-connection-factory-comes-from-spring-boot-rabbitmq
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel424.migrateSpringRabbitMqStarter
+displayName: Replace spring-boot-starter-amqp with spring-boot-starter-rabbitmq for camel-spring-rabbitmq-starter
+description: >-
+  In Spring Boot 4.2 the RabbitMQ auto-configuration moved to spring-boot-rabbitmq, and spring-boot-starter-amqp
+  brings the generic AMQP 1.0 client instead. Before the upgrade a module with camel-spring-rabbitmq-starter used
+  spring-boot-starter-amqp for the RabbitMQ ConnectionFactory, so it is replaced with spring-boot-starter-rabbitmq
+  (camel-spring-rabbitmq-starter 4.24 depends on spring-boot-rabbitmq already). spring-boot-starter-rabbitmq is new in
+  Spring Boot 4.2, so the latest aggregate runs this recipe after it has moved Spring Boot to 4.2. Only the pom that
+  declares camel-spring-rabbitmq-starter is rewritten: a starter inherited from a parent pom needs a manual change.
+preconditions:
+  # FindDependency marks the pom that declares the starter, so only that module is rewritten
+  - org.openrewrite.maven.search.FindDependency:
+      groupId: org.apache.camel.springboot
+      artifactId: camel-spring-rabbitmq-starter
+recipeList:
+  - org.openrewrite.maven.ChangeDependencyGroupIdAndArtifactId:
+      oldGroupId: org.springframework.boot
+      oldArtifactId: spring-boot-starter-amqp
+      newGroupId: org.springframework.boot
+      newArtifactId: spring-boot-starter-rabbitmq

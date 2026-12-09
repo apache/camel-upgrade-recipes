@@ -41,6 +41,7 @@ recipeList:
   - org.apache.camel.upgrade.camel418_3.upgradeMongoDbGridFsHeaders
   - org.apache.camel.upgrade.camel418_3.upgradeOpenstackHeaders
   - org.apache.camel.upgrade.camel418_3.upgradeWeb3jHeaders
+  - org.apache.camel.upgrade.camel418_3.upgradeCxfHeaders
   # Partial automation - header string literals migrated, DSL accessor methods require manual update
   - org.apache.camel.upgrade.camel418_3.upgradeLuceneHeaders
 ---
@@ -298,3 +299,45 @@ recipeList:
         PRIVATE_FOR: CamelWeb3jPrivateFor
         PRIVATE_FROM: CamelWeb3jPrivateFrom
         ETH_HASHRATE: CamelWeb3jEthHashrate
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-cxf---potential-breaking-change
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel418_3.upgradeCxfHeaders
+displayName: Migrate the camel-cxf operationName and operationNamespace headers
+description: >-
+  Camel 4.18.3 and 4.21.0 renamed the CxfConstants OPERATION_NAME and OPERATION_NAMESPACE header values, shared by
+  camel-cxf and camel-cxfrs, from operationName and operationNamespace to CamelCxfOperationName and
+  CamelCxfOperationNamespace; since 4.18.6, 4.22.3 and 4.24.0 the former names are also filtered out of the HTTP
+  headers. Renames the Endpoint DSL header name builder methods (the former ones no longer exist), and the literal
+  header names (Java header methods, Simple expressions, XML and YAML DSL); CxfConstants usages need no change. The
+  header names are generic, so they are renamed only in a source file that mentions a cxf or cxfrs endpoint and does
+  not look migrated already (it mentions a new name, CxfConstants.OPERATION_NAME or OPERATION_NAMESPACE, a static
+  import of CxfConstants.*, or cxfOperationName() / cxfOperationNamespace()), because such a file may read an
+  application header named
+  operationName on purpose, for example to map it to CamelCxfOperationName.
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.camel
+      artifactIdPattern: camel-cxf*
+recipeList:
+  - org.apache.camel.upgrade.camel418_3.RenameHeadersInUnmigratedFiles:
+      headerMappings:
+        operationName: CamelCxfOperationName
+        operationNamespace: CamelCxfOperationNamespace
+      requiredText: ["cxf:", "cxfrs:", "cxf(", "cxfrs("]
+      # a static import of CxfConstants.* makes OPERATION_NAME / OPERATION_NAMESPACE appear without the class name
+      migratedText:
+        - CxfConstants.OPERATION_NAME
+        - CxfConstants.OPERATION_NAMESPACE
+        - org.apache.camel.component.cxf.common.message.CxfConstants.*
+        - cxfOperationName(
+        - cxfOperationNamespace(
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.camel.builder.endpoint.dsl.CxfEndpointBuilderFactory.CxfHeaderNameBuilder operationName()
+      newMethodName: cxfOperationName
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.camel.builder.endpoint.dsl.CxfEndpointBuilderFactory.CxfHeaderNameBuilder operationNamespace()
+      newMethodName: cxfOperationNamespace
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.camel.builder.endpoint.dsl.CxfRsEndpointBuilderFactory.CxfRsHeaderNameBuilder operationName()
+      newMethodName: cxfOperationName
