@@ -439,7 +439,7 @@ public class CamelUpdate418_6Test implements RewriteTest {
                                       uri: "pubnub:in"
                                       steps:
                                         - removeHeader:
-                                            name: CamelPubNubChannel
+                                            name: CamelPubNubOverrideChannel
                                         - setHeader:
                                             name: CamelPubNubOverrideChannel
                                             simple: "${header.CamelPubNubChannel}-copy"

@@ -694,9 +694,9 @@ description: >-
   The ibm-cos producer no longer reads CamelIBMCOSBucketName, which the consumer sets to the bucket an object was
   consumed from; a route picks the bucket of a producer operation with CamelIBMCOSOverrideBucketName. Renames the
   header only where a route sets it (literal, IBMCOSConstants.BUCKET_NAME, Endpoint DSL iBMCOSBucketName()); reads of
-  the consumer header are left alone. Left to a review: removeHeader of CamelIBMCOSBucketName (a route that sets the
-  bucket and removes it before another ibm-cos producer now keeps the override), setHeaders, a statically imported
-  BUCKET_NAME and the compact YAML form setHeader: {name: ..., ...}. Not in 4.22.3 or 4.18.6.
+  the consumer header are left alone. In a file that sets it, removeHeader of the header is renamed too (the route
+  removes the override it set); elsewhere it stays. Left to a review: setHeaders, a statically imported BUCKET_NAME
+  and the compact YAML form setHeader: {name: ..., ...}. Not in 4.22.3 or 4.18.6.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.camel

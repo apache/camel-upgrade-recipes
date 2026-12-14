@@ -18,6 +18,7 @@ package org.apache.camel.upgrade.camel418_6;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.apache.camel.upgrade.AbstractCamelJavaVisitor;
 import org.apache.camel.upgrade.AbstractCamelXmlVisitor;
@@ -30,12 +31,14 @@ import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.internal.ListUtils;
+import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.marker.Markers;
 import org.openrewrite.xml.tree.Xml;
+import org.openrewrite.yaml.YamlIsoVisitor;
 import org.openrewrite.yaml.tree.Yaml;
 
 /**
@@ -47,6 +50,11 @@ import org.openrewrite.yaml.tree.Yaml;
  * {@code CamelPubNubChannel} and {@code CamelPubNubOverrideChannel}). In the Java DSL the first argument of
  * {@code setHeader} may be the string literal, the qualified constant ({@code constantClass} with {@code oldConstantName})
  * or the Endpoint DSL header name builder method ({@code oldHeaderNameBuilderMethod}).
+ * <p>
+ * In a file that sets the old header, {@code removeHeader} of it is renamed too: the route removes what it set, the
+ * override now. Without the rename, a route that sets the header, calls a producer, removes it and calls another
+ * producer would keep the override for the second one. Elsewhere {@code removeHeader} removes the header the consumer
+ * set and is left alone.
  */
 public class RenameHeaderWhenSet extends Recipe {
 
@@ -119,8 +127,8 @@ public class RenameHeaderWhenSet extends Recipe {
 
     @Override
     public String getDescription() {
-        return "Renames a header in setHeader of the Java, XML and YAML DSLs and in Message.setHeader, but not where "
-               + "the header is read.";
+        return "Renames a header in setHeader of the Java, XML and YAML DSLs and in Message.setHeader, and in "
+               + "removeHeader in a file that sets it, but not where the header is read.";
     }
 
     @Override
@@ -159,18 +167,51 @@ public class RenameHeaderWhenSet extends Recipe {
                         = new MethodMatcher("org.apache.camel.Message setHeader(String, Object)", true);
                 private final MethodMatcher dslSetHeader
                         = new MethodMatcher("org.apache.camel.model.ProcessorDefinition setHeader(String, ..)", true);
+                private final MethodMatcher messageRemoveHeader
+                        = new MethodMatcher("org.apache.camel.Message removeHeader(String)", true);
+                private final MethodMatcher dslRemoveHeader
+                        = new MethodMatcher("org.apache.camel.model.ProcessorDefinition removeHeader(String)", true);
                 private final MethodMatcher builderMethod = options.oldHeaderNameBuilderMethod == null
                         ? null : new MethodMatcher(options.oldHeaderNameBuilderMethod);
 
                 @Override
                 protected J.MethodInvocation doVisitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                     J.MethodInvocation mi = super.doVisitMethodInvocation(method, ctx);
-                    if (mi.getArguments().isEmpty()
-                        || !(messageSetHeader.matches(mi) || dslSetHeader.matches(mi))) {
+                    if (mi.getArguments().isEmpty()) {
                         return mi;
                     }
                     Expression renamed = rename(mi.getArguments().get(0));
-                    return renamed == mi.getArguments().get(0) ? mi : mi.withArguments(ListUtils.mapFirst(mi.getArguments(), a -> renamed));
+                    if (renamed == mi.getArguments().get(0)) {
+                        return mi;
+                    }
+                    boolean setter = isSetter(mi);
+                    if (!setter && !((messageRemoveHeader.matches(mi) || dslRemoveHeader.matches(mi)) && fileSetsOldHeader())) {
+                        return mi;
+                    }
+                    return mi.withArguments(ListUtils.mapFirst(mi.getArguments(), a -> renamed));
+                }
+
+                private boolean isSetter(J.MethodInvocation mi) {
+                    return messageSetHeader.matches(mi) || dslSetHeader.matches(mi);
+                }
+
+                /** Whether the file, as it was before this recipe, sets the old header. */
+                private boolean fileSetsOldHeader() {
+                    J.CompilationUnit cu = getCursor().firstEnclosing(J.CompilationUnit.class);
+                    AtomicBoolean found = new AtomicBoolean();
+                    if (cu != null) {
+                        new JavaIsoVisitor<AtomicBoolean>() {
+                            @Override
+                            public J.MethodInvocation visitMethodInvocation(J.MethodInvocation m, AtomicBoolean f) {
+                                if (!m.getArguments().isEmpty() && isSetter(m)
+                                    && rename(m.getArguments().get(0)) != m.getArguments().get(0)) {
+                                    f.set(true);
+                                }
+                                return super.visitMethodInvocation(m, f);
+                            }
+                        }.visit(cu, found);
+                    }
+                    return found.get();
                 }
 
                 private Expression rename(Expression arg) {
@@ -220,7 +261,9 @@ public class RenameHeaderWhenSet extends Recipe {
                 @Override
                 public Xml.Tag doVisitTag(Xml.Tag tag, ExecutionContext ctx) {
                     Xml.Tag t = super.doVisitTag(tag, ctx);
-                    if (!"setHeader".equals(ReviewComment.localName(t))) {
+                    String name = ReviewComment.localName(t);
+                    if (!("setHeader".equals(name) || "removeHeader".equals(name)) || !hasOldName(t)
+                        || "removeHeader".equals(name) && !setsOldHeader(getCursor().firstEnclosing(Xml.Document.class))) {
                         return t;
                     }
                     return t.withAttributes(ListUtils.map(t.getAttributes(), attr ->
@@ -228,6 +271,21 @@ public class RenameHeaderWhenSet extends Recipe {
                                     ? attr.withValue(new Xml.Attribute.Value(attr.getValue().getId(), "", Markers.EMPTY,
                                             attr.getValue().getQuote(), options.newHeaderName))
                                     : attr));
+                }
+
+                private boolean hasOldName(Xml.Tag t) {
+                    return t.getAttributes().stream().anyMatch(attr -> "name".equals(attr.getKeyAsString())
+                                                                       && options.oldHeaderName.equals(attr.getValueAsString()));
+                }
+
+                /** Whether the document, as it was before this recipe, sets the old header. */
+                private boolean setsOldHeader(Xml.Document document) {
+                    return document != null && setsOldHeader(document.getRoot());
+                }
+
+                private boolean setsOldHeader(Xml.Tag t) {
+                    return "setHeader".equals(ReviewComment.localName(t)) && hasOldName(t)
+                           || t.getChildren().stream().anyMatch(this::setsOldHeader);
                 }
             });
         }
@@ -255,10 +313,34 @@ public class RenameHeaderWhenSet extends Recipe {
                 public Yaml.Mapping.Entry doVisitMappingEntry(Yaml.Mapping.Entry entry, ExecutionContext ctx) {
                     Yaml.Mapping.Entry e = super.doVisitMappingEntry(entry, ctx);
                     if ("name".equals(e.getKey().getValue()) && e.getValue() instanceof Yaml.Scalar scalar
-                        && options.oldHeaderName.equals(scalar.getValue()) && "setHeader".equals(enclosingKey())) {
+                        && options.oldHeaderName.equals(scalar.getValue())
+                        && ("setHeader".equals(enclosingKey())
+                            || "removeHeader".equals(enclosingKey()) && documentSetsOldHeader())) {
                         return e.withValue(scalar.withValue(options.newHeaderName));
                     }
                     return e;
+                }
+
+                /** Whether the YAML documents, as they were before this recipe, set the old header. */
+                private boolean documentSetsOldHeader() {
+                    Yaml.Documents documents = getCursor().firstEnclosing(Yaml.Documents.class);
+                    AtomicBoolean found = new AtomicBoolean();
+                    if (documents != null) {
+                        new YamlIsoVisitor<AtomicBoolean>() {
+                            @Override
+                            public Yaml.Mapping.Entry visitMappingEntry(Yaml.Mapping.Entry entry, AtomicBoolean f) {
+                                if ("setHeader".equals(entry.getKey().getValue())
+                                    && entry.getValue() instanceof Yaml.Mapping mapping
+                                    && mapping.getEntries().stream().anyMatch(n -> "name".equals(n.getKey().getValue())
+                                            && n.getValue() instanceof Yaml.Scalar value
+                                            && options.oldHeaderName.equals(value.getValue()))) {
+                                    f.set(true);
+                                }
+                                return super.visitMappingEntry(entry, f);
+                            }
+                        }.visit(documents, found);
+                    }
+                    return found.get();
                 }
 
                 /** Key of the nearest mapping entry enclosing the current one ({@code setHeader} for its name). */

@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
+import org.openrewrite.xml.ChangeTagValue;
 
 import static org.openrewrite.maven.Assertions.pomXml;
 
@@ -162,6 +163,94 @@ class UpgradeMavenPropertyVersionTest implements RewriteTest {
                             <properties>
                                 <security.line>6.5.11</security.line>
                                 <spring-security.version>7.2.0</spring-security.version>
+                            </properties>
+                        </project>
+                        """
+                )
+        );
+    }
+
+    /** A reference in a profile is resolved in the profile: a newer version there stays, the project one is raised. */
+    @Test
+    void resolvesAReferenceInItsProfile() {
+        //language=xml
+        rewriteRun(
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>my-app</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <security.line>6.5.11</security.line>
+                                <spring-security.version>${security.line}</spring-security.version>
+                            </properties>
+                            <profiles>
+                                <profile>
+                                    <id>next</id>
+                                    <properties>
+                                        <security.line>7.2.1</security.line>
+                                        <spring-security.version>${security.line}</spring-security.version>
+                                    </properties>
+                                </profile>
+                            </profiles>
+                        </project>
+                        """,
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>my-app</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <security.line>6.5.11</security.line>
+                                <spring-security.version>7.2.0</spring-security.version>
+                            </properties>
+                            <profiles>
+                                <profile>
+                                    <id>next</id>
+                                    <properties>
+                                        <security.line>7.2.1</security.line>
+                                        <spring-security.version>${security.line}</spring-security.version>
+                                    </properties>
+                                </profile>
+                            </profiles>
+                        </project>
+                        """
+                )
+        );
+    }
+
+    /**
+     * The value in the pom wins over the resolved model, which an earlier recipe of the same run may have left stale
+     * (ChangeTagValue does not update the model).
+     */
+    @Test
+    void resolvesAReferenceFromThePomAsItIsNow() {
+        //language=xml
+        rewriteRun(
+                spec -> spec.recipes(
+                        new ChangeTagValue("/project/properties/security.line", "7.1.3", "7.2.1", null),
+                        new UpgradeMavenPropertyVersion("spring-security.version", "7.2.0")),
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>my-app</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <security.line>7.1.3</security.line>
+                                <spring-security.version>${security.line}</spring-security.version>
+                            </properties>
+                        </project>
+                        """,
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>my-app</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <security.line>7.2.1</security.line>
+                                <spring-security.version>${security.line}</spring-security.version>
                             </properties>
                         </project>
                         """
