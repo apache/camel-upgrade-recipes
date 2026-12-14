@@ -71,17 +71,19 @@ recipeList:
   # Camel Spring Boot 4.22.x runs on Spring Boot 4.1, while the latest release is on a newer line, so
   # the 4.22 LTS line has Spring targets of its own. The Spring Boot 3 to 4 migration chained through
   # camel419.CamelSpringBootMigrationRecipe moves to these same versions (see spring-boot-3-to-4.yaml).
-  - org.openrewrite.maven.UpgradeDependencyVersion:
-      groupId: org.springframework.boot
-      artifactId: "*"
-      newVersion: @spring-boot-4.22-lts-version@
-      overrideManagedVersion: false
+  # the Spring Boot properties first (never lowered), as UpgradeDependencyVersion would otherwise change the property
+  # of a property-managed BOM itself
   - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-boot-version
       newVersion: @spring-boot-4.22-lts-version@
   - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-boot.version
       newVersion: @spring-boot-4.22-lts-version@
+  - org.openrewrite.maven.UpgradeDependencyVersion:
+      groupId: org.springframework.boot
+      artifactId: "*"
+      newVersion: @spring-boot-4.22-lts-version@
+      overrideManagedVersion: false
   - org.openrewrite.maven.UpgradePluginVersion:
       groupId: org.springframework.boot
       artifactId: spring-boot-maven-plugin

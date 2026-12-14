@@ -1229,6 +1229,45 @@ public class CamelUpdate424Test implements RewriteTest {
         );
     }
 
+    /** Flow-style data formats, also with the trailing comma OpenRewrite keeps before the closing brace. */
+    @Test
+    void removeToonLengthMarkerFromFlowMappings() {
+        rewriteRun(
+                mavenProject("test-toon-flow",
+                        pomWith("camel-toon"),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:in"
+                                      steps:
+                                        - marshal:
+                                            toon: { lengthMarker: true, }
+                                        - unmarshal:
+                                            toon: { lengthMarker: true }
+                                        - unmarshal:
+                                            toon: { strict: false, lengthMarker: true }
+                                        - to: "mock:out"
+                                """,
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:in"
+                                      steps:
+                                        - marshal:
+                                            toon: {}
+                                        - unmarshal:
+                                            toon: {}
+                                        - unmarshal:
+                                            toon: { strict: false }
+                                        - to: "mock:out"
+                                """
+                        )
+                )
+        );
+    }
+
     @Test
     void ibmCosOverrideBucketNameJava() {
         rewriteRun(

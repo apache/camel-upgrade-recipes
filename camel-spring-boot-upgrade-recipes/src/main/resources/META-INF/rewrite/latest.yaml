@@ -67,14 +67,21 @@ recipeList:
       key: camel.springboot.version
       newValue: @camel-spring-boot-version@
   - org.apache.camel.upgrade.camel424.CamelSpringBootMigrationRecipe
+  # The Spring migrations chained through camel419 stop at the 4.22 LTS line (see spring-boot-3-to-4.yaml): move the
+  # properties they set, and the Spring dependencies, on to the latest line. The properties are raised with
+  # UpgradeMavenPropertyVersion, which never lowers a newer version; the Spring Boot ones first, as
+  # UpgradeDependencyVersion would otherwise change the property of a property-managed BOM itself.
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
+      key: spring-boot-version
+      newVersion: @spring-boot-version@
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
+      key: spring-boot.version
+      newVersion: @spring-boot-version@
   - org.openrewrite.maven.UpgradeDependencyVersion:
       groupId: org.springframework.boot
       artifactId: "*"
       newVersion: @spring-boot-version@
       overrideManagedVersion: false
-  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
-      key: spring-boot-version
-      newVersion: @spring-boot-version@
   - org.openrewrite.maven.UpgradePluginVersion:
       groupId: org.springframework.boot
       artifactId: spring-boot-maven-plugin
@@ -86,12 +93,6 @@ recipeList:
   - org.openrewrite.maven.UpgradeParentVersion:
       groupId: org.springframework.boot
       artifactId: spring-boot-starter-parent
-      newVersion: @spring-boot-version@
-  # The Spring migrations chained through camel419 stop at the 4.22 LTS line (see spring-boot-3-to-4.yaml): move the
-  # properties they set, and the Spring Security and Spring Batch dependencies, on to the latest line. The properties
-  # are raised with UpgradeMavenPropertyVersion, which never lowers a newer version.
-  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
-      key: spring-boot.version
       newVersion: @spring-boot-version@
   - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring.version

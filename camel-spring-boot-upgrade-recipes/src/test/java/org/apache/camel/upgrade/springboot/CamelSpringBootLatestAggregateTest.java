@@ -91,7 +91,8 @@ class CamelSpringBootLatestAggregateTest implements RewriteTest {
             for (URL url : Collections.list(CamelSpringBootLatestAggregateTest.class.getClassLoader()
                     .getResources("META-INF/rewrite/latest.yaml"))) {
                 try (InputStream is = url.openStream()) {
-                    String yaml = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+                    // a checkout with CRLF line endings keeps them in the filtered resource
+                    String yaml = new String(is.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
                     if (yaml.contains("name: " + RECIPE + "\n")) {
                         return yaml;
                     }
@@ -208,6 +209,7 @@ class CamelSpringBootLatestAggregateTest implements RewriteTest {
     /**
      * A Spring Boot 3 project with property-managed BOMs: the nested Spring Boot 3 to 4 migration moves it to the
      * 4.22 LTS line first, and the aggregate then to the latest one, without leaving any property on the 4.22 LTS line.
+     * A property that refers to an older version is replaced, and the newer version of an inactive profile stays.
      */
     @Test
     void springBoot3ProjectWithPropertyManagedBoms() {
@@ -223,10 +225,19 @@ class CamelSpringBootLatestAggregateTest implements RewriteTest {
                             <properties>
                                 <spring-boot.version>3.5.16</spring-boot.version>
                                 <spring.version>6.2.19</spring.version>
-                                <spring-security.version>6.5.11</spring-security.version>
+                                <security.line>6.5.11</security.line>
+                                <spring-security.version>${security.line}</spring-security.version>
                                 <camel-spring-boot-version>4.18.6</camel-spring-boot-version>
                                 <maven.compiler.release>17</maven.compiler.release>
                             </properties>
+                            <profiles>
+                                <profile>
+                                    <id>next-spring-boot</id>
+                                    <properties>
+                                        <spring-boot.version>99.0.0</spring-boot.version>
+                                    </properties>
+                                </profile>
+                            </profiles>
                             <dependencyManagement>
                                 <dependencies>
                                     <dependency>
@@ -266,10 +277,19 @@ class CamelSpringBootLatestAggregateTest implements RewriteTest {
                             <properties>
                                 <spring-boot.version>%s</spring-boot.version>
                                 <spring.version>%s</spring.version>
+                                <security.line>6.5.11</security.line>
                                 <spring-security.version>%s</spring-security.version>
                                 <camel-spring-boot-version>%s</camel-spring-boot-version>
                                 <maven.compiler.release>21</maven.compiler.release>
                             </properties>
+                            <profiles>
+                                <profile>
+                                    <id>next-spring-boot</id>
+                                    <properties>
+                                        <spring-boot.version>99.0.0</spring-boot.version>
+                                    </properties>
+                                </profile>
+                            </profiles>
                             <dependencyManagement>
                                 <dependencies>
                                     <dependency>

@@ -83,9 +83,10 @@ public class DeleteYamlKeyKeepingParent extends Recipe {
                     return m;
                 }
                 if (kept.isEmpty()) {
-                    // a flow mapping keeps its braces; a block mapping becomes " {}" after the key of its parent
+                    // a flow mapping keeps its braces, without the trailing comma OpenRewrite keeps in the prefix of
+                    // the closing brace ({ lengthMarker: true, }); a block mapping becomes " {}" after its parent key
                     return m.getOpeningBracePrefix() != null
-                            ? m.withEntries(kept)
+                            ? m.withEntries(kept).withClosingBracePrefix("")
                             : new Yaml.Mapping(Tree.randomId(), m.getMarkers(), " ", kept, "", m.getAnchor(), m.getTag());
                 }
                 // the first entry of a flow mapping, or of the mapping of a sequence entry ("- key: value"), has a

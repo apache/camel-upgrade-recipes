@@ -76,7 +76,7 @@ class UpgradeMavenPropertyVersionTest implements RewriteTest {
         );
     }
 
-    /** Unlike ChangePropertyValue, a newer version, the same one or a value that is not a version is left alone. */
+    /** Unlike ChangePropertyValue, a newer version (also through a reference) or the same one is left alone. */
     @Test
     void neverLowersAVersion() {
         //language=xml
@@ -111,15 +111,60 @@ class UpgradeMavenPropertyVersionTest implements RewriteTest {
                         """
                         <project>
                             <groupId>com.example</groupId>
-                            <artifactId>reference</artifactId>
+                            <artifactId>newer-reference</artifactId>
                             <version>1.0.0</version>
                             <properties>
-                                <security.line>7.1.3</security.line>
+                                <security.line>7.2.1</security.line>
                                 <spring-security.version>${security.line}</spring-security.version>
                             </properties>
                         </project>
                         """,
-                        spec -> spec.path("reference/pom.xml")
+                        spec -> spec.path("newer-reference/pom.xml")
+                ),
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>unresolved</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <spring-security.version>${security.line}</spring-security.version>
+                            </properties>
+                        </project>
+                        """,
+                        spec -> spec.path("unresolved/pom.xml")
+                )
+        );
+    }
+
+    /** A reference to an older version is replaced, as ChangePropertyValue does: the project moves to the new line. */
+    @Test
+    void replacesAReferenceToAnOlderVersion() {
+        //language=xml
+        rewriteRun(
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>my-app</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <security.line>6.5.11</security.line>
+                                <spring-security.version>${security.line}</spring-security.version>
+                            </properties>
+                        </project>
+                        """,
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>my-app</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <security.line>6.5.11</security.line>
+                                <spring-security.version>7.2.0</spring-security.version>
+                            </properties>
+                        </project>
+                        """
                 )
         );
     }

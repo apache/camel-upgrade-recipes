@@ -29,7 +29,9 @@ import java.util.regex.Pattern;
 
 /**
  * Raises a Maven property that holds a version to {@code newVersion}. The property is left alone when it already
- * holds that version or a newer one, or a value that is not a version (such as {@code ${other.version}}).
+ * holds that version or a newer one, or a value that is not a version. A property that refers to another one
+ * ({@code ${security.line}}) is set to {@code newVersion} when the reference resolves to an older version, as
+ * ChangePropertyValue does, and left alone otherwise.
  * <p>
  * {@code org.openrewrite.maven.ChangePropertyValue} sets the value whatever it is, and decides whether to run from
  * the resolved model of the pom rather than from the pom itself. A migration chained with an older target (the
@@ -73,7 +75,8 @@ public class UpgradeMavenPropertyVersion extends Recipe {
     @Override
     public String getDescription() {
         return "Raises a Maven property that holds a version, and never lowers it: a property that already holds the "
-               + "version, a newer one or a value that is not a version is left alone.";
+               + "version, a newer one or a value that is not a version is left alone. A reference to another "
+               + "property is replaced when it resolves to an older version.";
     }
 
     @Override
@@ -83,7 +86,10 @@ public class UpgradeMavenPropertyVersion extends Recipe {
             public Xml.Tag visitTag(Xml.Tag tag, ExecutionContext ctx) {
                 if ((isPropertyTag() || isProfilePropertyTag()) && key.equals(tag.getName())) {
                     String current = tag.getValue().map(String::trim).orElse("");
-                    if (VERSION.matcher(current).matches()
+                    if (current.contains("${")) {
+                        current = getResolutionResult().getPom().getValue(current);
+                    }
+                    if (current != null && VERSION.matcher(current).matches()
                         && new Version(current).compareTo(new Version(newVersion)) < 0) {
                         doAfterVisit(new ChangeTagValueVisitor<>(tag, newVersion));
                         maybeUpdateModel();
