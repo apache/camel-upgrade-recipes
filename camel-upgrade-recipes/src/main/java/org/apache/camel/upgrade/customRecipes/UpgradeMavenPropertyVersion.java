@@ -20,6 +20,7 @@ import org.openrewrite.ExecutionContext;
 import org.openrewrite.Option;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
+import org.openrewrite.Validated;
 import org.openrewrite.maven.MavenIsoVisitor;
 import org.openrewrite.maven.tree.Version;
 import org.openrewrite.xml.ChangeTagValueVisitor;
@@ -77,6 +78,13 @@ public class UpgradeMavenPropertyVersion extends Recipe {
     @Override
     public String getDisplayName() {
         return "Upgrade the version held by a Maven property";
+    }
+
+    /** A target that is not a version, such as a placeholder left unfiltered at build time, fails the validation. */
+    @Override
+    public Validated<Object> validate() {
+        return super.validate().and(Validated.test("newVersion", "must be a version, for example 4.2.0", newVersion,
+                v -> v == null || VERSION.matcher(v).matches()));
     }
 
     @Override

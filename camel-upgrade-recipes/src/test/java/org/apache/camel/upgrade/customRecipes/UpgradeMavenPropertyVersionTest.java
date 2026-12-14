@@ -23,6 +23,7 @@ import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 import org.openrewrite.xml.ChangeTagValue;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.openrewrite.maven.Assertions.pomXml;
 
 class UpgradeMavenPropertyVersionTest implements RewriteTest {
@@ -359,6 +360,14 @@ class UpgradeMavenPropertyVersionTest implements RewriteTest {
                         """
                 )
         );
+    }
+
+    /** A target left unfiltered at build time is not written into a pom. */
+    @Test
+    void aTargetThatIsNotAVersionIsInvalid() {
+        assertTrue(new UpgradeMavenPropertyVersion("spring-boot.version", "@spring-boot-version@").validate().isInvalid());
+        assertTrue(new UpgradeMavenPropertyVersion("spring-boot.version", "4.2.@micro@").validate().isInvalid());
+        assertTrue(new UpgradeMavenPropertyVersion("spring-boot.version", "4.2.0").validate().isValid());
     }
 
     @Test

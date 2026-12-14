@@ -90,7 +90,9 @@ public class DeleteYamlKeyKeepingParent extends Recipe {
                         String closing = withoutComma(m.getClosingBracePrefix());
                         return m.withEntries(kept).withClosingBracePrefix(closing.isBlank() ? "" : closing);
                     }
-                    return new Yaml.Mapping(Tree.randomId(), m.getMarkers(), " ", kept, "", m.getAnchor(), m.getTag());
+                    // at the root of a document the mapping starts the line
+                    String opening = getCursor().getParentTreeCursor().getValue() instanceof Yaml.Document ? "" : " ";
+                    return new Yaml.Mapping(Tree.randomId(), m.getMarkers(), opening, kept, "", m.getAnchor(), m.getTag());
                 }
                 // the first entry of a flow mapping, or of the mapping of a sequence entry ("- key: value"), has a
                 // prefix of its own: give it to the entry that is first now

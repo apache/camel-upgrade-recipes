@@ -20,7 +20,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 import org.apache.camel.upgrade.AbstractCamelJavaVisitor;
 import org.apache.camel.upgrade.AbstractCamelXmlVisitor;
@@ -53,13 +52,16 @@ import org.openrewrite.yaml.tree.Yaml;
  * {@code setHeader} may be the string literal, the qualified constant ({@code constantClass} with {@code oldConstantName})
  * or the Endpoint DSL header name builder method ({@code oldHeaderNameBuilderMethod}).
  * <p>
- * In a file that sets the old header, {@code removeHeader} of it (and {@code removeHeaders} of exactly its name) gets
- * the {@code removeHeaderComment} review comment: it may remove what the route set, the override now, so that another
- * producer after it does not use it, or the header the consumer set. Renaming it would be wrong in the second case,
- * leaving it alone in the first. Elsewhere it removes the header the consumer set and is left alone. As the headers of
- * a message, the name is matched without regard to case. A YAML document that mentions more removals of the old
- * header than it got comments, in a form the comment cannot be put in front of (a flow sequence of steps, a step
- * parsed as a scalar), gets the comment at its top.
+ * In a file that sets the old header, {@code removeHeader} of it, and {@code removeHeaders} with exactly its name as
+ * pattern or exclude pattern, gets the {@code removeHeaderComment} review comment: it may remove (or keep) what the
+ * route set, the override now, or the header the consumer set. Renaming it would be wrong in the second case, leaving
+ * it alone in the first. Elsewhere it acts on the header the consumer set and is left alone. As the headers of a
+ * message, names are matched without regard to case. A YAML document with a removal the comment cannot be put in
+ * front of (in a flow sequence of steps, or a step parsed as one scalar) gets the comment at its top.
+ * <p>
+ * Not covered, and left to a review: a header set with {@code setHeaders}, a statically imported constant, the compact
+ * YAML form {@code setHeader: {name: ..., ...}}, a ProducerTemplate ({@code sendBodyAndHeader}, ...),
+ * {@code FluentProducerTemplate.withHeader} or a map of headers.
  */
 public class RenameHeaderWhenSet extends Recipe {
 
@@ -140,6 +142,11 @@ public class RenameHeaderWhenSet extends Recipe {
         return super.validate().and(ReviewComment.validateComment(removeHeaderComment));
     }
 
+    /** Whether {@code key} names the header in a removeHeader ({@code name}) or removeHeaders step (the patterns). */
+    static boolean isNameKey(String step, String key) {
+        return "removeHeader".equals(step) ? "name".equals(key) : "pattern".equals(key) || "excludePattern".equals(key);
+    }
+
     @Override
     public String getDisplayName() {
         return "Rename a Camel header where it is set";
@@ -209,14 +216,14 @@ public class RenameHeaderWhenSet extends Recipe {
                     if (renamed != header && isSetter(mi)) {
                         return mi.withArguments(ListUtils.mapFirst(mi.getArguments(), a -> renamed));
                     }
+                    // removeHeader(name), removeHeaders(pattern, excludePatterns...): the arguments that name the header
                     if (options.removeHeaderComment != null
-                        && (renamed != header || header instanceof J.Literal literal && literal.getValue() instanceof String value
-                                                 && options.oldHeaderName.equalsIgnoreCase(value))
                         && (messageRemoveHeader.matches(mi) || dslRemoveHeader.matches(mi)
                             || messageRemoveHeaders.matches(mi) || dslRemoveHeaders.matches(mi))
-                        && fileSetsOldHeader()) {
-                        Expression flagged = ReviewComment.java(header, options.removeHeaderComment);
-                        return flagged == header ? mi : mi.withArguments(ListUtils.mapFirst(mi.getArguments(), a -> flagged));
+                        && mi.getArguments().stream().anyMatch(a -> rename(a) != a) && fileSetsOldHeader()) {
+                        List<Expression> flagged = ListUtils.map(mi.getArguments(),
+                                a -> rename(a) != a ? ReviewComment.java(a, options.removeHeaderComment) : a);
+                        return flagged == mi.getArguments() ? mi : mi.withArguments(flagged);
                     }
                     return mi;
                 }
@@ -245,7 +252,8 @@ public class RenameHeaderWhenSet extends Recipe {
                 }
 
                 private Expression rename(Expression arg) {
-                    if (arg instanceof J.Literal literal && options.oldHeaderName.equals(literal.getValue())) {
+                    if (arg instanceof J.Literal literal && literal.getValue() instanceof String value
+                        && options.oldHeaderName.equalsIgnoreCase(value)) {
                         return literal.withValue(options.newHeaderName).withValueSource("\"" + options.newHeaderName + "\"");
                     }
                     if (options.constantClass != null && options.oldConstantName != null && options.newConstantName != null) {
@@ -300,26 +308,23 @@ public class RenameHeaderWhenSet extends Recipe {
                         return t;
                     }
                     return t.withAttributes(ListUtils.map(t.getAttributes(), attr ->
-                            "name".equals(attr.getKeyAsString()) && options.oldHeaderName.equals(attr.getValueAsString())
+                            "name".equals(attr.getKeyAsString()) && options.oldHeaderName.equalsIgnoreCase(attr.getValueAsString())
                                     ? attr.withValue(new Xml.Attribute.Value(attr.getValue().getId(), "", Markers.EMPTY,
                                             attr.getValue().getQuote(), options.newHeaderName))
                                     : attr));
                 }
 
-                /** {@code <removeHeader name="old">}, or {@code <removeHeaders pattern="old">}. */
+                /** {@code <removeHeader name="old">}, or {@code <removeHeaders pattern="old">} / {@code excludePattern="old"}. */
                 private boolean removesOldHeader(Xml.Tag t) {
-                    String attribute = switch (ReviewComment.localName(t)) {
-                        case "removeHeader" -> "name";
-                        case "removeHeaders" -> "pattern";
-                        default -> null;
-                    };
-                    return attribute != null && t.getAttributes().stream().anyMatch(attr -> attribute.equals(attr.getKeyAsString())
-                            && options.oldHeaderName.equalsIgnoreCase(attr.getValueAsString()));
+                    String step = ReviewComment.localName(t);
+                    return ("removeHeader".equals(step) || "removeHeaders".equals(step))
+                           && t.getAttributes().stream().anyMatch(attr -> isNameKey(step, attr.getKeyAsString())
+                                   && options.oldHeaderName.equalsIgnoreCase(attr.getValueAsString()));
                 }
 
                 private boolean hasOldName(Xml.Tag t) {
                     return t.getAttributes().stream().anyMatch(attr -> "name".equals(attr.getKeyAsString())
-                                                                       && options.oldHeaderName.equals(attr.getValueAsString()));
+                                                                       && options.oldHeaderName.equalsIgnoreCase(attr.getValueAsString()));
                 }
 
                 /** Whether the document, as it was before this recipe, sets the old header. */
@@ -348,37 +353,27 @@ public class RenameHeaderWhenSet extends Recipe {
         @Override
         public TreeVisitor<?, ExecutionContext> getVisitor() {
             String comment = options.removeHeaderComment == null ? "" : options.removeHeaderComment;
+            String oldName = Pattern.quote(options.oldHeaderName);
+            // in a flow scalar: the value of a name, pattern or excludePattern key right after { or a comma
+            Pattern flowName = Pattern.compile(
+                    "(?i)[{,]\\s*[\"']?(?:name|pattern|excludePattern)[\"']?\\s*:\\s*([\"']?)" + oldName + "\\1\\s*[,}]");
+            // a step in a flow scalar: removeHeader(s): old, or removeHeader(s): {..., name: old, ...}
+            Pattern flowStep = Pattern.compile("(?i)\\bremoveHeaders?[\"']?\\s*:\\s*(?:([\"']?)" + oldName + "\\1\\s*[,}\\]]"
+                                               + "|\\{(?:[^{}]*?,)?\\s*[\"']?(?:name|pattern|excludePattern)[\"']?\\s*:\\s*([\"']?)"
+                                               + oldName + "\\2\\s*[,}])");
             return Preconditions.check(RecipesUtil.camelYamlDslPrecondition(), new ReviewComment.YamlVisitor(comment) {
-                @Override
-                public Yaml.Mapping.Entry doVisitMappingEntry(Yaml.Mapping.Entry entry, ExecutionContext ctx) {
-                    Yaml.Mapping.Entry e = super.doVisitMappingEntry(entry, ctx);
-                    if ("name".equals(e.getKey().getValue()) && e.getValue() instanceof Yaml.Scalar scalar
-                        && options.oldHeaderName.equals(scalar.getValue()) && "setHeader".equals(enclosingKey())) {
-                        return e.withValue(scalar.withValue(options.newHeaderName));
-                    }
-                    if (options.removeHeaderComment != null && removesOldHeader(e)
-                        && setsOldHeader(getCursor().firstEnclosing(Yaml.Documents.class))) {
-                        return flag(e);
-                    }
-                    return e;
-                }
+                /** The removals of the old header found in the file being visited, flagged or not. */
+                private int removals;
 
-                /**
-                 * When the documents set the old header and mention more removals of it (removeHeader or removeHeaders,
-                 * in any form, loosely matched) than they have comments, puts the comment at the top of the file.
-                 */
+                /** Puts the comment at the top of the file when a removal did not get one in front of it. */
                 @Override
                 public Yaml.Documents visitDocuments(Yaml.Documents documents, ExecutionContext ctx) {
+                    removals = 0;
                     Yaml.Documents d = super.visitDocuments(documents, ctx);
-                    if (options.removeHeaderComment == null || d.getDocuments().isEmpty() || !setsOldHeader(documents)) {
+                    if (removals == 0 || d.getDocuments().isEmpty()) {
                         return d;
                     }
-                    String text = d.printAll();
-                    String key = ReviewComment.key(comment) + ":";
-                    String code = text.lines().filter(line -> !line.trim().startsWith("#")).collect(Collectors.joining("\n"));
-                    long removals = Pattern.compile("(?is)removeHeaders?\\b[^}\\]]{0,120}?\\b"
-                                                    + Pattern.quote(options.oldHeaderName) + "\\b").matcher(code).results().count();
-                    long comments = text.split(Pattern.quote(key), -1).length - 1;
+                    long comments = d.printAll().split(Pattern.quote(ReviewComment.key(comment) + ":"), -1).length - 1;
                     if (removals <= comments) {
                         return d;
                     }
@@ -386,26 +381,60 @@ public class RenameHeaderWhenSet extends Recipe {
                             first -> first.withPrefix("#" + comment + "\n" + first.getPrefix())));
                 }
 
+                @Override
+                public Yaml.Mapping.Entry doVisitMappingEntry(Yaml.Mapping.Entry entry, ExecutionContext ctx) {
+                    Yaml.Mapping.Entry e = super.doVisitMappingEntry(entry, ctx);
+                    if ("name".equals(e.getKey().getValue()) && e.getValue() instanceof Yaml.Scalar scalar
+                        && options.oldHeaderName.equalsIgnoreCase(scalar.getValue()) && "setHeader".equals(enclosingKey())) {
+                        return e.withValue(scalar.withValue(options.newHeaderName));
+                    }
+                    if (options.removeHeaderComment != null && removesOldHeader(e)
+                        && setsOldHeader(getCursor().firstEnclosing(Yaml.Documents.class))) {
+                        removals++;
+                        return flag(e);
+                    }
+                    return e;
+                }
+
+                /** Steps in a scalar the parser did not split, such as {@code - {removeHeader: x}}: counted, not flagged. */
+                @Override
+                public Yaml.Scalar visitScalar(Yaml.Scalar scalar, ExecutionContext ctx) {
+                    Yaml.Scalar s = super.visitScalar(scalar, ctx);
+                    String value = s.getValue().trim();
+                    if (options.removeHeaderComment != null && (value.startsWith("{") || value.startsWith("["))) {
+                        long found = flowStep.matcher(value).results().count();
+                        if (found > 0 && setsOldHeader(getCursor().firstEnclosing(Yaml.Documents.class))) {
+                            removals += (int) found;
+                        }
+                    }
+                    return s;
+                }
+
                 /**
-                 * removeHeader of the old header: {@code removeHeader: name: x}, {@code removeHeader: x}, or the flow
-                 * mapping {@code removeHeader: {name: x}}, which is parsed as one scalar.
+                 * removeHeader of the old header ({@code name: x}, {@code removeHeader: x}, a flow mapping
+                 * {@code {name: x}} parsed as one scalar), or removeHeaders with it as pattern or excludePattern.
                  */
                 private boolean removesOldHeader(Yaml.Mapping.Entry e) {
-                    if (!"removeHeader".equals(e.getKey().getValue())) {
+                    String step = e.getKey().getValue();
+                    if (!"removeHeader".equals(step) && !"removeHeaders".equals(step)) {
                         return false;
                     }
                     if (e.getValue() instanceof Yaml.Mapping mapping) {
-                        return mapping.getEntries().stream().anyMatch(n -> "name".equals(n.getKey().getValue())
-                                && n.getValue() instanceof Yaml.Scalar name
-                                && options.oldHeaderName.equalsIgnoreCase(name.getValue().trim()));
+                        return mapping.getEntries().stream().anyMatch(n -> isNameKey(step, n.getKey().getValue())
+                                && n.getValue() instanceof Yaml.Scalar name && namesOldHeader(name));
                     }
-                    if (!(e.getValue() instanceof Yaml.Scalar scalar)) {
-                        return false;
+                    return e.getValue() instanceof Yaml.Scalar scalar
+                           && (namesOldHeader(scalar) || scalar.getValue().trim().startsWith("{")
+                                                         && flowName.matcher(scalar.getValue()).find());
+                }
+
+                /** A scalar with the old header name, also in a folded or literal block ({@code >-}, {@code |}). */
+                private boolean namesOldHeader(Yaml.Scalar scalar) {
+                    String value = scalar.getValue();
+                    if (scalar.getStyle() == Yaml.Scalar.Style.FOLDED || scalar.getStyle() == Yaml.Scalar.Style.LITERAL) {
+                        value = value.replaceFirst("^[>|]?[-+]?\\d*", "");
                     }
-                    String value = scalar.getValue().trim();
-                    return options.oldHeaderName.equalsIgnoreCase(value) || value.startsWith("{") && Pattern.compile(
-                            "[{,]\\s*name\\s*:\\s*([\"']?)" + Pattern.quote(options.oldHeaderName) + "\\1\\s*[,}]",
-                            Pattern.CASE_INSENSITIVE).matcher(value).find();
+                    return options.oldHeaderName.equalsIgnoreCase(value.trim());
                 }
 
                 /** Whether the YAML documents, as they were before this recipe, set the old header. */
@@ -419,7 +448,7 @@ public class RenameHeaderWhenSet extends Recipe {
                                     && entry.getValue() instanceof Yaml.Mapping mapping
                                     && mapping.getEntries().stream().anyMatch(n -> "name".equals(n.getKey().getValue())
                                             && n.getValue() instanceof Yaml.Scalar value
-                                            && options.oldHeaderName.equals(value.getValue()))) {
+                                            && options.oldHeaderName.equalsIgnoreCase(value.getValue()))) {
                                     f.set(true);
                                 }
                                 return super.visitMappingEntry(entry, f);
