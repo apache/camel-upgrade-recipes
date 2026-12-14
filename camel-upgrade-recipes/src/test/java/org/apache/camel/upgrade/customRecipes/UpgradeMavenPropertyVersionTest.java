@@ -1,0 +1,146 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.apache.camel.upgrade.customRecipes;
+
+import org.junit.jupiter.api.Test;
+import org.openrewrite.DocumentExample;
+import org.openrewrite.test.RecipeSpec;
+import org.openrewrite.test.RewriteTest;
+
+import static org.openrewrite.maven.Assertions.pomXml;
+
+class UpgradeMavenPropertyVersionTest implements RewriteTest {
+
+    @Override
+    public void defaults(RecipeSpec spec) {
+        spec.recipe(new UpgradeMavenPropertyVersion("spring-security.version", "7.2.0"));
+    }
+
+    @DocumentExample
+    @Test
+    void raisesAnOlderVersion() {
+        //language=xml
+        rewriteRun(
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>my-app</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <spring-security.version>7.1.3</spring-security.version>
+                            </properties>
+                            <profiles>
+                                <profile>
+                                    <id>milestone</id>
+                                    <properties>
+                                        <spring-security.version>7.2.0-M1</spring-security.version>
+                                    </properties>
+                                </profile>
+                            </profiles>
+                        </project>
+                        """,
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>my-app</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <spring-security.version>7.2.0</spring-security.version>
+                            </properties>
+                            <profiles>
+                                <profile>
+                                    <id>milestone</id>
+                                    <properties>
+                                        <spring-security.version>7.2.0</spring-security.version>
+                                    </properties>
+                                </profile>
+                            </profiles>
+                        </project>
+                        """
+                )
+        );
+    }
+
+    /** Unlike ChangePropertyValue, a newer version, the same one or a value that is not a version is left alone. */
+    @Test
+    void neverLowersAVersion() {
+        //language=xml
+        rewriteRun(
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>newer</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <spring-security.version>7.2.1</spring-security.version>
+                            </properties>
+                        </project>
+                        """,
+                        spec -> spec.path("newer/pom.xml")
+                ),
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>same</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <spring-security.version>7.2.0</spring-security.version>
+                            </properties>
+                        </project>
+                        """,
+                        spec -> spec.path("same/pom.xml")
+                ),
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>reference</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <security.line>7.1.3</security.line>
+                                <spring-security.version>${security.line}</spring-security.version>
+                            </properties>
+                        </project>
+                        """,
+                        spec -> spec.path("reference/pom.xml")
+                )
+        );
+    }
+
+    @Test
+    void otherPropertiesAreLeftAlone() {
+        //language=xml
+        rewriteRun(
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>my-app</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <spring-security-version>7.1.3</spring-security-version>
+                                <spring-batch.version>6.0.6</spring-batch.version>
+                            </properties>
+                        </project>
+                        """
+                )
+        );
+    }
+}

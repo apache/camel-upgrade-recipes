@@ -72,9 +72,9 @@ recipeList:
       artifactId: "*"
       newVersion: @spring-boot-version@
       overrideManagedVersion: false
-  - org.openrewrite.maven.ChangePropertyValue:
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-boot-version
-      newValue: @spring-boot-version@
+      newVersion: @spring-boot-version@
   - org.openrewrite.maven.UpgradePluginVersion:
       groupId: org.springframework.boot
       artifactId: spring-boot-maven-plugin
@@ -88,35 +88,36 @@ recipeList:
       artifactId: spring-boot-starter-parent
       newVersion: @spring-boot-version@
   # The Spring migrations chained through camel419 stop at the 4.22 LTS line (see spring-boot-3-to-4.yaml): move the
-  # properties they set, and the Spring Security and Spring Batch dependencies, on to the latest line
-  - org.openrewrite.maven.ChangePropertyValue:
+  # properties they set, and the Spring Security and Spring Batch dependencies, on to the latest line. The properties
+  # are raised with UpgradeMavenPropertyVersion, which never lowers a newer version.
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-boot.version
-      newValue: @spring-boot-version@
-  - org.openrewrite.maven.ChangePropertyValue:
+      newVersion: @spring-boot-version@
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring.version
-      newValue: @springframework-version@
-  - org.openrewrite.maven.ChangePropertyValue:
+      newVersion: @springframework-version@
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-framework.version
-      newValue: @springframework-version@
-  - org.openrewrite.maven.ChangePropertyValue:
+      newVersion: @springframework-version@
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: springframework-version
-      newValue: @springframework-version@
-  - org.openrewrite.maven.ChangePropertyValue:
+      newVersion: @springframework-version@
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-security.version
-      newValue: @spring-security-version@
-  - org.openrewrite.maven.ChangePropertyValue:
+      newVersion: @spring-security-version@
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-security-version
-      newValue: @spring-security-version@
+      newVersion: @spring-security-version@
   - org.openrewrite.maven.UpgradeDependencyVersion:
       groupId: org.springframework.security
       artifactId: "*"
       newVersion: @spring-security-version@
-  - org.openrewrite.maven.ChangePropertyValue:
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-batch.version
-      newValue: @spring-batch-version@
-  - org.openrewrite.maven.ChangePropertyValue:
+      newVersion: @spring-batch-version@
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-batch-version
-      newValue: @spring-batch-version@
+      newVersion: @spring-batch-version@
   - org.openrewrite.maven.UpgradeDependencyVersion:
       groupId: org.springframework.batch
       artifactId: "*"

@@ -76,12 +76,12 @@ recipeList:
       artifactId: "*"
       newVersion: @spring-boot-4.22-lts-version@
       overrideManagedVersion: false
-  - org.openrewrite.maven.ChangePropertyValue:
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-boot-version
-      newValue: @spring-boot-4.22-lts-version@
-  - org.openrewrite.maven.ChangePropertyValue:
+      newVersion: @spring-boot-4.22-lts-version@
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-boot.version
-      newValue: @spring-boot-4.22-lts-version@
+      newVersion: @spring-boot-4.22-lts-version@
   - org.openrewrite.maven.UpgradePluginVersion:
       groupId: org.springframework.boot
       artifactId: spring-boot-maven-plugin

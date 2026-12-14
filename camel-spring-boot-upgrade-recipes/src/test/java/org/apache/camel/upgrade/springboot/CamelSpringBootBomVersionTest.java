@@ -16,6 +16,7 @@
  */
 package org.apache.camel.upgrade.springboot;
 
+import org.apache.camel.upgrade.CamelTestUtil;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.test.RecipeSpec;
@@ -219,6 +220,48 @@ class CamelSpringBootBomVersionTest implements RewriteTest {
                             </dependencyManagement>
                         </project>
                         """
+                )
+        );
+    }
+
+    /**
+     * A starter with a version of its own, without a BOM, is upgraded with the BOMs: the patch recipes of the 4.18 LTS
+     * line rewrite the routes for the new version (camel418_6 renames the pubnub channel header a 4.18.5
+     * camel-pubnub-starter still reads).
+     */
+    @Test
+    void explicitlyVersionedStarterIsUpdated() {
+        //language=xml
+        rewriteRun(
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>my-app</artifactId>
+                            <version>1.0.0</version>
+                            <dependencies>
+                                <dependency>
+                                    <groupId>org.apache.camel.springboot</groupId>
+                                    <artifactId>camel-pubnub-starter</artifactId>
+                                    <version>4.18.5</version>
+                                </dependency>
+                            </dependencies>
+                        </project>
+                        """,
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>my-app</artifactId>
+                            <version>1.0.0</version>
+                            <dependencies>
+                                <dependency>
+                                    <groupId>org.apache.camel.springboot</groupId>
+                                    <artifactId>camel-pubnub-starter</artifactId>
+                                    <version>%s</version>
+                                </dependency>
+                            </dependencies>
+                        </project>
+                        """.formatted(CamelTestUtil.getCamel418LtsVersion())
                 )
         );
     }

@@ -23,12 +23,12 @@ displayName: Upgrade Spring Batch from 5.* to 6.*
 description: Upgrades Spring Batch dependencies from 5.* to 6.* and migrates moved/renamed APIs.
 recipeList:
   # Update Spring Batch version property
-  - org.openrewrite.maven.ChangePropertyValue:
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-batch.version
-      newValue: ${spring-batch-4.22-lts-version}
-  - org.openrewrite.maven.ChangePropertyValue:
+      newVersion: ${spring-batch-4.22-lts-version}
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-batch-version
-      newValue: ${spring-batch-4.22-lts-version}
+      newVersion: ${spring-batch-4.22-lts-version}
   # Update Spring Batch dependencies
   - org.openrewrite.maven.UpgradeDependencyVersion:
       groupId: org.springframework.batch
