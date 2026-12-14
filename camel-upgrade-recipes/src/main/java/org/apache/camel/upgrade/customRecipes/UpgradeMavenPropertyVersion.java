@@ -95,10 +95,13 @@ public class UpgradeMavenPropertyVersion extends Recipe {
                     String current = tag.getValue().map(String::trim).orElse("");
                     boolean older;
                     if (current.contains("${")) {
-                        Boolean inPom = isOlder(valueInThisPom(current));
+                        String pomValue = valueInThisPom(current);
+                        Boolean inPom = isOlder(pomValue);
                         Boolean inModel = isOlder(getResolutionResult().getPom().getValue(current));
-                        // neither gives the new version or a newer one, and one of them gives an older version
-                        older = inPom != Boolean.FALSE && inModel != Boolean.FALSE && (inPom != null || inModel != null);
+                        // neither gives the new version or a newer one, and one of them gives an older version; a value
+                        // in the pom that is not a version (a range) is kept
+                        older = (pomValue == null || inPom != null) && inPom != Boolean.FALSE && inModel != Boolean.FALSE
+                                && (inPom != null || inModel != null);
                     } else {
                         older = isOlder(current) == Boolean.TRUE;
                     }

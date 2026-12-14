@@ -1445,6 +1445,7 @@ public class CamelUpdate424Test implements RewriteTest {
                                             .removeHeader("CamelIBMCOSBucketName")
                                             .removeHeader("CamelIbmCosBucketName")
                                             .removeHeader(ibmCos().iBMCOSBucketName())
+                                            .removeHeaders("CamelIBMCOSBucketName")
                                             .to("ibm-cos:main?operation=deleteBucket");
                                     }
                                 }
@@ -1461,6 +1462,7 @@ public class CamelUpdate424Test implements RewriteTest {
                                             .removeHeader(/*%1$s*/"CamelIBMCOSBucketName")
                                             .removeHeader(/*%1$s*/"CamelIbmCosBucketName")
                                             .removeHeader(/*%1$s*/ibmCos().iBMCOSBucketName())
+                                            .removeHeaders(/*%1$s*/"CamelIBMCOSBucketName")
                                             .to("ibm-cos:main?operation=deleteBucket");
                                     }
                                 }
@@ -1491,6 +1493,7 @@ public class CamelUpdate424Test implements RewriteTest {
                                     </setHeader>
                                     <to uri="ibm-cos:main?operation=headBucket"/>
                                     <removeHeader name="CamelIBMCOSBucketName"/>
+                                    <removeHeaders pattern="CamelIBMCOSBucketName"/>
                                     <to uri="ibm-cos:main?operation=deleteBucket"/>
                                 </route>
                                 """,
@@ -1503,6 +1506,8 @@ public class CamelUpdate424Test implements RewriteTest {
                                     <to uri="ibm-cos:main?operation=headBucket"/>
                                     <!--%1$s-->
                                     <removeHeader name="CamelIBMCOSBucketName"/>
+                                    <!--%1$s-->
+                                    <removeHeaders pattern="CamelIBMCOSBucketName"/>
                                     <to uri="ibm-cos:main?operation=deleteBucket"/>
                                 </route>
                                 """.formatted(IBM_COS_REMOVE_COMMENT),
@@ -1566,6 +1571,84 @@ public class CamelUpdate424Test implements RewriteTest {
                                         - to: "ibm-cos:target"
                                 """,
                                 spec -> spec.path("src/main/resources/copy.camel.yaml")
+                        )
+                )
+        );
+    }
+
+    /**
+     * A removal the comment cannot be put in front of, a step parsed as a scalar or in a flow sequence of steps, puts
+     * the comment at the top of the file.
+     */
+    @Test
+    void ibmCosCompactYamlRemovalIsFlaggedAtTheTop() {
+        rewriteRun(
+                mavenProject("test-ibm-cos-compact",
+                        pomWith("camel-ibm-cos"),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:cleanup"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSBucketName
+                                            constant: archive
+                                        - to: "ibm-cos:main?operation=headBucket"
+                                        - removeHeader:
+                                            name: CamelIBMCOSBucketName
+                                        - {removeHeader: CamelIBMCOSBucketName}
+                                        - to: "ibm-cos:main?operation=deleteBucket"
+                                """,
+                                """
+                                #%1$s
+                                - route:
+                                    from:
+                                      uri: "direct:cleanup"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSOverrideBucketName
+                                            constant: archive
+                                        - to: "ibm-cos:main?operation=headBucket"
+                                        #%1$s
+                                        - removeHeader:
+                                            name: CamelIBMCOSBucketName
+                                        - {removeHeader: CamelIBMCOSBucketName}
+                                        - to: "ibm-cos:main?operation=deleteBucket"
+                                """.formatted(IBM_COS_REMOVE_COMMENT),
+                                spec -> spec.path("src/main/resources/scalar.camel.yaml")
+                        ),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:cleanup"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSBucketName
+                                            constant: archive
+                                        - to: "ibm-cos:main?operation=headBucket"
+                                        - pipeline:
+                                            steps: [{ removeHeader: { name: CamelIBMCOSBucketName } }]
+                                        - to: "ibm-cos:main?operation=deleteBucket"
+                                """,
+                                """
+                                #%1$s
+                                - route:
+                                    from:
+                                      uri: "direct:cleanup"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSOverrideBucketName
+                                            constant: archive
+                                        - to: "ibm-cos:main?operation=headBucket"
+                                        - pipeline:
+                                            steps: [{ removeHeader: { name: CamelIBMCOSBucketName } }]
+                                        - to: "ibm-cos:main?operation=deleteBucket"
+                                """.formatted(IBM_COS_REMOVE_COMMENT),
+                                spec -> spec.path("src/main/resources/flow.camel.yaml")
                         )
                 )
         );

@@ -310,6 +310,35 @@ class UpgradeMavenPropertyVersionTest implements RewriteTest {
         );
     }
 
+    /** A value in the pom that is not a version, a range in a profile, keeps the reference. */
+    @Test
+    void keepsAReferenceToARange() {
+        //language=xml
+        rewriteRun(
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>my-app</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <security.line>6.5.11</security.line>
+                            </properties>
+                            <profiles>
+                                <profile>
+                                    <id>local</id>
+                                    <properties>
+                                        <security.line>[7.2.1,7.3)</security.line>
+                                        <spring-security.version>${security.line}</spring-security.version>
+                                    </properties>
+                                </profile>
+                            </profiles>
+                        </project>
+                        """
+                )
+        );
+    }
+
     /** A user property (-Dsecurity.line=7.2.1) that gives a newer version keeps the reference. */
     @Test
     void keepsAReferenceAUserPropertyMakesNewer() {
