@@ -93,17 +93,14 @@ This project is released as standard Apache Camel module.
 ⚠️ Check that release notes are up-to-date!
 
 ⚠️ Check that the following versions are up-to-date!
-```xml
-        <!-- versions for latest recipes, has to be kept aligned to the latest camel release -->
-        <camel-latest-version>4.20.0</camel-latest-version>
 
-        <!-- versions for camel-spring-boot -->
-        <spring-boot-version>3.5.10</spring-boot-version>
-        <springframework-version>6.2.15</springframework-version>
-
-        <!-- Should be aligned to quarkus-updates - https://github.com/quarkusio/quarkus-updates/blob/main/pom.xml#L64 -->
-        <rewrite-recipe-bom.version>3.24.0</rewrite-recipe-bom.version>
-```
+* `pom.xml`
+** `camel-latest-version`: the latest Camel release.
+** `camel4.18-lts-version`, `camel4.22-lts-version`: the latest patch release of each LTS line.
+** `rewrite-recipe-bom.version`: aligned with https://github.com/quarkusio/quarkus-updates/blob/main/pom.xml[quarkus-updates].
+* `camel-spring-boot-upgrade-recipes/pom.xml`
+** `spring-boot-version`, `spring-boot-4.22-lts-version`, `spring-boot-4.18-lts-version`: the `spring-boot-version` of
+the Camel `parent/pom.xml` at the tag of the matching release (`camel-X.Y.Z`).
 
 NOTE: The Spring Framework, Security and Batch versions in `camel-spring-boot-upgrade-recipes/pom.xml` are annotated with `@sync` and derived from the matching `spring-boot-dependencies` BOM.
 After changing a `spring-boot-*version` property, run `mvn -f camel-spring-boot-upgrade-recipes cq:sync-versions -N` from the repository root and commit the result. CI fails if they are out of sync.
