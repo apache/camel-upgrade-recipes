@@ -47,6 +47,7 @@ public class CamelUpdate418_6Test implements RewriteTest {
     private static final String REDIS_COMMENT = " CAMEL-27225: since Camel 4.18.6, 4.22.3 and 4.24.0 this repository stores exchanges in Java serialization, read through its deserializationFilter, and does not read the entries stored by older versions: complete the aggregations before upgrading, or set its codec to the one the old entries were written with (the codec of the Redisson client, by default new org.redisson.codec.Kryo5Codec()) until they are gone.";
     private static final String NETTY_COMMENT = " CAMEL-26587: since Camel 4.18.6, 4.22.3 and 4.24.0 this method no longer unmarshals a DefaultExchangeHolder: call the overload that takes the NettyEndpoint, whose transferExchange option decides.";
     private static final String DYNAMIC_COMMENT = " CAMEL-27160: since Camel 4.18.6, 4.22.3 and 4.24.0 the options of an endpoint computed per message are bound as literal text: #class: and #property: values are not resolved, and $simple{...} in RAW() is not evaluated. Register a bean and refer to it with #bean:, or use a {{...}} property placeholder.";
+    private static final String PUBNUB_REMOVE_COMMENT = " CAMEL-25888: since Camel 4.18.6, 4.22.3 and 4.24.0 the pubnub producer takes the channel from CamelPubNubOverrideChannel, which this upgrade set instead of CamelPubNubChannel. If this removes the channel the route set, so that a producer after it uses the channel of its endpoint, remove CamelPubNubOverrideChannel (also keep removing CamelPubNubChannel on an exchange from a pubnub consumer, which sets it).";
     private static final String WHATSAPP_COMMENT = " CAMEL-26281: since Camel 4.18.6, 4.22.3 and 4.24.0 a whatsapp webhook verifies the X-Hub-Signature-256 of every event with webhookSecret and fails to start without it: set webhookSecret to the app secret, or webhookVerification=false to accept unverified events.";
 
     @Override
@@ -438,14 +439,15 @@ public class CamelUpdate418_6Test implements RewriteTest {
                                     from:
                                       uri: "pubnub:in"
                                       steps:
+                                        #%s
                                         - removeHeader:
-                                            name: CamelPubNubOverrideChannel
+                                            name: CamelPubNubChannel
                                         - setHeader:
                                             name: CamelPubNubOverrideChannel
                                             simple: "${header.CamelPubNubChannel}-copy"
                                         - to:
                                             uri: "pubnub:out"
-                                """
+                                """.formatted(PUBNUB_REMOVE_COMMENT)
                         )
                 )
         );

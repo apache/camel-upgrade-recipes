@@ -37,6 +37,8 @@ import static org.openrewrite.yaml.Assertions.yaml;
  */
 public class CamelUpdate424Test implements RewriteTest {
 
+    private static final String IBM_COS_REMOVE_COMMENT = " CAMEL-25898: since Camel 4.24.0 the ibm-cos producer takes the bucket from CamelIBMCOSOverrideBucketName, which this upgrade set instead of CamelIBMCOSBucketName. If this removes the bucket the route set, so that a producer after it uses the bucket of its endpoint, remove CamelIBMCOSOverrideBucketName (also keep removing CamelIBMCOSBucketName on an exchange from an ibm-cos consumer, which sets it).";
+
     @Override
     public void defaults(RecipeSpec spec) {
         CamelTestUtil.recipe(spec, CamelTestUtil.CamelVersion.v4_24, true)
@@ -1253,6 +1255,9 @@ public class CamelUpdate424Test implements RewriteTest {
                                               lengthMarker: true,
                                               # strict: false
                                             }
+                                        - unmarshal:
+                                            toon: { lengthMarker: true # strict: false
+                                            , }
                                         - to: "mock:out"
                                 """,
                                 """
@@ -1269,6 +1274,9 @@ public class CamelUpdate424Test implements RewriteTest {
                                         - unmarshal:
                                             toon: {
                                               # strict: false
+                                            }
+                                        - unmarshal:
+                                            toon: { # strict: false
                                             }
                                         - to: "mock:out"
                                 """
@@ -1414,11 +1422,12 @@ public class CamelUpdate424Test implements RewriteTest {
     }
 
     /**
-     * In a file that sets the bucket, removeHeader removes what the route set, the override now: without the rename the
-     * second producer would still get the override. Elsewhere it removes the header the consumer set and stays.
+     * In a file that sets the bucket, removeHeader may remove the override the route set before another producer, or
+     * the header an ibm-cos consumer set: it gets a review comment, whatever the form and the case of the name.
+     * Elsewhere it removes the header the consumer set and stays.
      */
     @Test
-    void ibmCosRemoveHeaderIsRenamedWhereTheBucketIsSet() {
+    void ibmCosRemoveHeaderIsFlaggedWhereTheBucketIsSet() {
         rewriteRun(
                 mavenProject("test-ibm-cos-remove",
                         pomWith("camel-ibm-cos"),
@@ -1434,6 +1443,7 @@ public class CamelUpdate424Test implements RewriteTest {
                                             .setHeader("CamelIBMCOSBucketName", constant("archive"))
                                             .to("ibm-cos:main?operation=headBucket")
                                             .removeHeader("CamelIBMCOSBucketName")
+                                            .removeHeader("CamelIbmCosBucketName")
                                             .removeHeader(ibmCos().iBMCOSBucketName())
                                             .to("ibm-cos:main?operation=deleteBucket");
                                     }
@@ -1448,12 +1458,13 @@ public class CamelUpdate424Test implements RewriteTest {
                                         from("direct:cleanup")
                                             .setHeader("CamelIBMCOSOverrideBucketName", constant("archive"))
                                             .to("ibm-cos:main?operation=headBucket")
-                                            .removeHeader("CamelIBMCOSOverrideBucketName")
-                                            .removeHeader(ibmCos().iBMCOSOverrideBucketName())
+                                            .removeHeader(/*%1$s*/"CamelIBMCOSBucketName")
+                                            .removeHeader(/*%1$s*/"CamelIbmCosBucketName")
+                                            .removeHeader(/*%1$s*/ibmCos().iBMCOSBucketName())
                                             .to("ibm-cos:main?operation=deleteBucket");
                                     }
                                 }
-                                """
+                                """.formatted(IBM_COS_REMOVE_COMMENT)
                         ),
                         //language=java
                         java(
@@ -1490,10 +1501,11 @@ public class CamelUpdate424Test implements RewriteTest {
                                         <constant>archive</constant>
                                     </setHeader>
                                     <to uri="ibm-cos:main?operation=headBucket"/>
-                                    <removeHeader name="CamelIBMCOSOverrideBucketName"/>
+                                    <!--%1$s-->
+                                    <removeHeader name="CamelIBMCOSBucketName"/>
                                     <to uri="ibm-cos:main?operation=deleteBucket"/>
                                 </route>
-                                """,
+                                """.formatted(IBM_COS_REMOVE_COMMENT),
                                 spec -> spec.path("src/main/resources/cleanup.xml")
                         ),
                         //language=xml
@@ -1520,6 +1532,7 @@ public class CamelUpdate424Test implements RewriteTest {
                                         - to: "ibm-cos:main?operation=headBucket"
                                         - removeHeader:
                                             name: CamelIBMCOSBucketName
+                                        - removeHeader: CamelIBMCOSBucketName
                                         - to: "ibm-cos:main?operation=deleteBucket"
                                 """,
                                 """
@@ -1531,10 +1544,13 @@ public class CamelUpdate424Test implements RewriteTest {
                                             name: CamelIBMCOSOverrideBucketName
                                             constant: archive
                                         - to: "ibm-cos:main?operation=headBucket"
+                                        #%1$s
                                         - removeHeader:
-                                            name: CamelIBMCOSOverrideBucketName
+                                            name: CamelIBMCOSBucketName
+                                        #%1$s
+                                        - removeHeader: CamelIBMCOSBucketName
                                         - to: "ibm-cos:main?operation=deleteBucket"
-                                """,
+                                """.formatted(IBM_COS_REMOVE_COMMENT),
                                 spec -> spec.path("src/main/resources/cleanup.camel.yaml")
                         ),
                         //language=yaml
@@ -1546,6 +1562,7 @@ public class CamelUpdate424Test implements RewriteTest {
                                       steps:
                                         - removeHeader:
                                             name: CamelIBMCOSBucketName
+                                        - removeHeader: CamelIBMCOSBucketName
                                         - to: "ibm-cos:target"
                                 """,
                                 spec -> spec.path("src/main/resources/copy.camel.yaml")

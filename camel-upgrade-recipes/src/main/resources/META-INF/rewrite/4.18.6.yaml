@@ -88,9 +88,9 @@ displayName: Migrate a set CamelPubNubChannel header to CamelPubNubOverrideChann
 description: >-
   CAMEL-25888 (4.18.6, 4.22.3 and 4.24.0): the pubnub producer no longer reads CamelPubNubChannel, which the
   consumer sets to the channel a message came from; a route picks another channel with CamelPubNubOverrideChannel.
-  Renames the header only where a route sets it (literal, PubNubConstants.CHANNEL, Endpoint DSL pubNubChannel()), and
-  in removeHeader in a file that sets it; reads of the consumer header are left alone, so a route that reads
-  CamelPubNubChannel after setting it now gets the channel the consumer set, and needs a review.
+  Renames the header only where a route sets it (literal, PubNubConstants.CHANNEL, Endpoint DSL pubNubChannel()); reads
+  of the consumer header are left alone, so a route that reads CamelPubNubChannel after setting it now gets the channel
+  the consumer set, and needs a review. In a file that sets it, removeHeader of CamelPubNubChannel gets a review comment.
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.camel
@@ -104,6 +104,7 @@ recipeList:
       newConstantName: OVERRIDE_CHANNEL
       oldHeaderNameBuilderMethod: org.apache.camel.builder.endpoint.dsl.PubNubEndpointBuilderFactory.PubNubHeaderNameBuilder pubNubChannel()
       newHeaderNameBuilderMethod: pubNubOverrideChannel
+      removeHeaderComment: " CAMEL-25888: since Camel 4.18.6, 4.22.3 and 4.24.0 the pubnub producer takes the channel from CamelPubNubOverrideChannel, which this upgrade set instead of CamelPubNubChannel. If this removes the channel the route set, so that a producer after it uses the channel of its endpoint, remove CamelPubNubOverrideChannel (also keep removing CamelPubNubChannel on an exchange from a pubnub consumer, which sets it)."
 ---
 ## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_18.adoc#camel-pqc---bouncy-castle-185
 type: specs.openrewrite.org/v1beta/recipe

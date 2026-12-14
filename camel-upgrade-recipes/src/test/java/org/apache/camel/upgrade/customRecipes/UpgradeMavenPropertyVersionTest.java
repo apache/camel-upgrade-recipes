@@ -18,6 +18,7 @@ package org.apache.camel.upgrade.customRecipes;
 
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
+import org.openrewrite.maven.MavenParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 import org.openrewrite.xml.ChangeTagValue;
@@ -250,6 +251,79 @@ class UpgradeMavenPropertyVersionTest implements RewriteTest {
                             <version>1.0.0</version>
                             <properties>
                                 <security.line>7.2.1</security.line>
+                                <spring-security.version>${security.line}</spring-security.version>
+                            </properties>
+                        </project>
+                        """
+                )
+        );
+    }
+
+    /**
+     * Maven reads the value of a property with a comment in it, and the last declaration of a repeated one: when the
+     * pom does not give a plain value the resolved model decides.
+     */
+    @Test
+    void readsTheValueMavenReads() {
+        //language=xml
+        rewriteRun(
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>commented</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <security.line>6.5.11</security.line>
+                            </properties>
+                            <profiles>
+                                <profile>
+                                    <id>next</id>
+                                    <activation>
+                                        <activeByDefault>true</activeByDefault>
+                                    </activation>
+                                    <properties>
+                                        <security.line>7.2.1<!-- latest --></security.line>
+                                        <spring-security.version>${security.line}</spring-security.version>
+                                    </properties>
+                                </profile>
+                            </profiles>
+                        </project>
+                        """,
+                        spec -> spec.path("commented/pom.xml")
+                ),
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>repeated</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <security.line>6.5.11</security.line>
+                                <security.line>7.2.1</security.line>
+                                <spring-security.version>${security.line}</spring-security.version>
+                            </properties>
+                        </project>
+                        """,
+                        spec -> spec.path("repeated/pom.xml")
+                )
+        );
+    }
+
+    /** A user property (-Dsecurity.line=7.2.1) that gives a newer version keeps the reference. */
+    @Test
+    void keepsAReferenceAUserPropertyMakesNewer() {
+        //language=xml
+        rewriteRun(
+                spec -> spec.parser(MavenParser.builder().property("security.line", "7.2.1")),
+                pomXml(
+                        """
+                        <project>
+                            <groupId>com.example</groupId>
+                            <artifactId>my-app</artifactId>
+                            <version>1.0.0</version>
+                            <properties>
+                                <security.line>6.5.11</security.line>
                                 <spring-security.version>${security.line}</spring-security.version>
                             </properties>
                         </project>

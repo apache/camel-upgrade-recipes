@@ -87,8 +87,7 @@ public class DeleteYamlKeyKeepingParent extends Recipe {
                     // the closing brace ({ lengthMarker: true, }) but with a comment there; a block mapping becomes
                     // " {}" after the key of its parent
                     if (m.getOpeningBracePrefix() != null) {
-                        String closing = m.getClosingBracePrefix() == null
-                                ? "" : m.getClosingBracePrefix().replaceFirst("^(\\s*),", "$1");
+                        String closing = withoutComma(m.getClosingBracePrefix());
                         return m.withEntries(kept).withClosingBracePrefix(closing.isBlank() ? "" : closing);
                     }
                     return new Yaml.Mapping(Tree.randomId(), m.getMarkers(), " ", kept, "", m.getAnchor(), m.getTag());
@@ -103,5 +102,28 @@ public class DeleteYamlKeyKeepingParent extends Recipe {
                 return m.withEntries(kept);
             }
         };
+    }
+
+    /**
+     * The prefix of a closing brace without its first comma that is not in a comment, and without the spaces after
+     * the comma when nothing else follows it.
+     */
+    static String withoutComma(String prefix) {
+        if (prefix == null) {
+            return "";
+        }
+        boolean comment = false;
+        for (int i = 0; i < prefix.length(); i++) {
+            char c = prefix.charAt(i);
+            if (c == '#') {
+                comment = true;
+            } else if (c == '\n') {
+                comment = false;
+            } else if (c == ',' && !comment) {
+                String rest = prefix.substring(i + 1);
+                return prefix.substring(0, i) + (rest.isBlank() && rest.indexOf('\n') < 0 ? "" : rest);
+            }
+        }
+        return prefix;
     }
 }

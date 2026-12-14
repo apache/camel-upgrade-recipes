@@ -25,6 +25,8 @@ import org.openrewrite.maven.tree.Version;
 import org.openrewrite.xml.ChangeTagValueVisitor;
 import org.openrewrite.xml.tree.Xml;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -32,8 +34,10 @@ import java.util.regex.Pattern;
  * Raises a Maven property that holds a version to {@code newVersion}. The property is left alone when it already
  * holds that version or a newer one, or a value that is not a version. A property that refers to another one
  * ({@code ${security.line}}) is set to {@code newVersion} when the reference resolves to an older version, as
- * ChangePropertyValue does, and left alone otherwise. The reference is resolved from the pom being visited first
- * (the properties of the same profile, then those of the project), then from the resolved model.
+ * ChangePropertyValue does, and left alone otherwise. The reference is resolved both in the pom as it is now (the
+ * properties of the same profile, then those of the project), which an earlier recipe of the run may have changed
+ * without updating the resolved model, and in the resolved model, which has the active profiles and the user
+ * properties: the property is replaced only when neither gives the new version or a newer one.
  * <p>
  * {@code org.openrewrite.maven.ChangePropertyValue} sets the value whatever it is, and decides whether to run from
  * the resolved model of the pom rather than from the pom itself. A migration chained with an older target (the
@@ -89,12 +93,16 @@ public class UpgradeMavenPropertyVersion extends Recipe {
             public Xml.Tag visitTag(Xml.Tag tag, ExecutionContext ctx) {
                 if ((isPropertyTag() || isProfilePropertyTag()) && key.equals(tag.getName())) {
                     String current = tag.getValue().map(String::trim).orElse("");
+                    boolean older;
                     if (current.contains("${")) {
-                        String local = valueInThisPom(current);
-                        current = local != null ? local : getResolutionResult().getPom().getValue(current);
+                        Boolean inPom = isOlder(valueInThisPom(current));
+                        Boolean inModel = isOlder(getResolutionResult().getPom().getValue(current));
+                        // neither gives the new version or a newer one, and one of them gives an older version
+                        older = inPom != Boolean.FALSE && inModel != Boolean.FALSE && (inPom != null || inModel != null);
+                    } else {
+                        older = isOlder(current) == Boolean.TRUE;
                     }
-                    if (current != null && VERSION.matcher(current).matches()
-                        && new Version(current).compareTo(new Version(newVersion)) < 0) {
+                    if (older) {
                         doAfterVisit(new ChangeTagValueVisitor<>(tag, newVersion));
                         maybeUpdateModel();
                     }
@@ -102,9 +110,19 @@ public class UpgradeMavenPropertyVersion extends Recipe {
                 return super.visitTag(tag, ctx);
             }
 
+            /** Whether a value is a version older than the new one, or null when it is not a version. */
+            private Boolean isOlder(String value) {
+                if (value == null || !VERSION.matcher(value.trim()).matches()) {
+                    return null;
+                }
+                return new Version(value.trim()).compareTo(new Version(newVersion)) < 0;
+            }
+
             /**
              * The value of a single {@code ${name}} reference in the pom as it is now, which the resolved model may not
-             * be yet: the properties block of the tag (a profile's own first), then the properties of the project.
+             * be yet: the last declaration in the properties block of the tag (a profile's own first), then in the
+             * properties of the project. Null when it is not there, or not a plain value (a comment in it, another
+             * reference).
              */
             private String valueInThisPom(String reference) {
                 Matcher matcher = REFERENCE.matcher(reference);
@@ -112,14 +130,20 @@ public class UpgradeMavenPropertyVersion extends Recipe {
                     return null;
                 }
                 String name = matcher.group(1);
-                String value = getCursor().getParentTreeCursor().getValue() instanceof Xml.Tag properties
-                        ? properties.getChildValue(name).orElse(null) : null;
-                if (value == null) {
+                Optional<Xml.Tag> declaration = getCursor().getParentTreeCursor().getValue() instanceof Xml.Tag properties
+                        ? last(properties, name) : Optional.empty();
+                if (declaration.isEmpty()) {
                     Xml.Document document = getCursor().firstEnclosing(Xml.Document.class);
-                    value = document == null ? null : document.getRoot().getChild("properties")
-                            .flatMap(properties -> properties.getChildValue(name)).orElse(null);
+                    declaration = document == null ? Optional.empty()
+                            : document.getRoot().getChild("properties").flatMap(properties -> last(properties, name));
                 }
+                String value = declaration.flatMap(Xml.Tag::getValue).orElse(null);
                 return value == null || value.contains("${") ? null : value.trim();
+            }
+
+            private Optional<Xml.Tag> last(Xml.Tag properties, String name) {
+                List<Xml.Tag> declarations = properties.getChildren(name);
+                return declarations.isEmpty() ? Optional.empty() : Optional.of(declarations.get(declarations.size() - 1));
             }
         };
     }
