@@ -59,7 +59,8 @@ public class CamelSagaRecipe extends Recipe {
                         getMethodMatcher(M_SAGA_COORDINATOR_COMPLETE).matches(mi, false)) &&
                         RecipesUtil.methodInvocationAreArgumentEmpty(mi)) {
                     J.Identifier type
-                            = RecipesUtil.createIdentifier(Space.EMPTY, "Exchange", "import org.apache.camel.Exchange");
+                            = RecipesUtil.createIdentifier(Space.EMPTY, "Exchange", "org.apache.camel.Exchange");
+                    maybeAddImport("org.apache.camel.Exchange");
                     J.TypeCast cp = (J.TypeCast) RecipesUtil.createTypeCast(type, RecipesUtil.createNullExpression());
                     mi = mi.withArguments(Collections.singletonList(cp.withComments(
                             Collections.singletonList(RecipesUtil.createMultinlineComment("Exchange parameter was added.")))));
