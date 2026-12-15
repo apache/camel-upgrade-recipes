@@ -184,8 +184,7 @@ public class CamelAPIsRecipe extends Recipe {
                     JavaType.ShallowClass converter = JavaType.ShallowClass.build("org.apache.camel.Converter");
                     return a.withAnnotationType(new J.Identifier(Tree.randomId(), a.getAnnotationType().getPrefix(),
                                     Markers.EMPTY, Collections.emptyList(), converter.getClassName(), converter, null))
-                            .withArguments(Collections.singletonList(RecipesUtil.createAnnotationArgument(
-                                    Space.EMPTY, "fallback", RecipesUtil.createBooleanLiteral(true))));
+                            .withArguments(fallbackConverterArguments(a));
                 }
                 //Removed uri attribute on @EndpointInject, @Produce, and @Consume as you should use value (default) instead.
                 //For example @Produce(uri = "kafka:cheese") should be changed to @Produce("kafka:cheese")
@@ -200,6 +199,25 @@ public class CamelAPIsRecipe extends Recipe {
                 }
 
                 return a;
+            }
+
+            private List<Expression> fallbackConverterArguments(J.Annotation fallbackConverter) {
+                List<Expression> original = fallbackConverter.getArguments() == null ?
+                        Collections.emptyList() : fallbackConverter.getArguments();
+                List<Expression> arguments = ListUtils.map(original, arg -> {
+                    if (arg instanceof J.Empty) {
+                        return null;
+                    }
+                    if (RecipesUtil.isAnnotationArgument(arg, "canPromote")) {
+                        J.Assignment canPromote = (J.Assignment) arg;
+                        return canPromote.withVariable(
+                                ((J.Identifier) canPromote.getVariable()).withSimpleName("fallbackCanPromote"));
+                    }
+                    return arg;
+                });
+                Space prefix = arguments.isEmpty() ? Space.EMPTY : Space.SINGLE_SPACE;
+                return ListUtils.concat(arguments, RecipesUtil.createAnnotationArgument(
+                        prefix, "fallback", RecipesUtil.createBooleanLiteral(true)));
             }
 
             private J.Annotation replaceUriWithValue(J.Annotation a) {

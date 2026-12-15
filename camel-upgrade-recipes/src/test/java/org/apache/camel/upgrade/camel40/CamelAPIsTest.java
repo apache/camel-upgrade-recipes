@@ -197,6 +197,32 @@ public class CamelAPIsTest implements RewriteTest {
     }
 
     @Test
+    void fallbackConverterKeepsItsArguments() {
+        //language=java
+        rewriteRun(java(
+          """
+            import org.apache.camel.FallbackConverter;
+
+            public class Test {
+
+                @FallbackConverter(allowNull = true, canPromote = true)
+                void test() {
+                }
+            }
+            """,
+          """
+            import org.apache.camel.Converter;
+
+            public class Test {
+
+                @Converter(allowNull = true, fallbackCanPromote = true, fallback = true)
+                void test() {
+                }
+            }
+            """));
+    }
+
+    @Test
     void endpointInject() {
         //language=java
         rewriteRun(java(
