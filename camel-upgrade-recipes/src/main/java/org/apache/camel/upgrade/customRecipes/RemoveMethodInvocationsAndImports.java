@@ -64,37 +64,22 @@ public class RemoveMethodInvocationsAndImports extends Recipe {
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         MethodMatcher matcher = new MethodMatcher(methodPattern);
-        return Preconditions.check(new UsesMethod<>(matcher), new JavaIsoVisitor<ExecutionContext>() {
-            @Override
-            public J.CompilationUnit visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
-                Set<String> typesInInvocations = typesReferencedByInvocations(cu, matcher);
-                J.CompilationUnit c = (J.CompilationUnit) new RemoveMethodInvocationsVisitor(
-                        Collections.singletonList(methodPattern)).visitNonNull(cu, ctx, getCursor().getParentOrThrow());
-                if (c != cu) {
-                    for (String type : typesInInvocations) {
-                        maybeRemoveImport(type);
+        return Preconditions.check(new UsesMethod<>(matcher),
+                new RemoveMethodInvocationsVisitor(Collections.singletonList(methodPattern)) {
+                    @Override
+                    public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
+                        if (matcher.matches(method)) {
+                            for (String type : typesReferencedBy(method)) {
+                                maybeRemoveImport(type);
+                            }
+                        }
+                        return super.visitMethodInvocation(method, ctx);
                     }
-                }
-                return c;
-            }
-        });
+                });
     }
 
-    private static Set<String> typesReferencedByInvocations(J.CompilationUnit cu, MethodMatcher matcher) {
+    private static Set<String> typesReferencedBy(J.MethodInvocation invocation) {
         return new JavaIsoVisitor<Set<String>>() {
-            @Override
-            public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, Set<String> found) {
-                if (matcher.matches(method)) {
-                    collectTypeReferences(method, found);
-                    return method;
-                }
-                return super.visitMethodInvocation(method, found);
-            }
-        }.reduce(cu, new LinkedHashSet<>());
-    }
-
-    private static void collectTypeReferences(J.MethodInvocation invocation, Set<String> found) {
-        new JavaIsoVisitor<Set<String>>() {
             @Override
             public J.Identifier visitIdentifier(J.Identifier identifier, Set<String> types) {
                 JavaType.FullyQualified type = TypeUtils.asFullyQualified(identifier.getType());
@@ -103,6 +88,6 @@ public class RemoveMethodInvocationsAndImports extends Recipe {
                 }
                 return identifier;
             }
-        }.visit(invocation, found);
+        }.reduce(invocation, new LinkedHashSet<>());
     }
 }
