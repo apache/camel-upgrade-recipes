@@ -23,6 +23,7 @@ import org.openrewrite.ExecutionContext;
 import org.openrewrite.Recipe;
 import org.openrewrite.Tree;
 import org.openrewrite.TreeVisitor;
+import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.ChangeType;
 import org.openrewrite.java.ImplementInterface;
 import org.openrewrite.java.RemoveImplements;
@@ -180,56 +181,65 @@ public class CamelAPIsRecipe extends Recipe {
                     maybeAddImport("org.apache.camel.Converter", null, false);
                     maybeRemoveImport("org.apache.camel.FallbackConverter");
 
-                    return RecipesUtil.createAnnotation(annotation, "Converter", null, "fallback = true");
+                    JavaType.ShallowClass converter = JavaType.ShallowClass.build("org.apache.camel.Converter");
+                    return a.withAnnotationType(new J.Identifier(Tree.randomId(), a.getAnnotationType().getPrefix(),
+                                    Markers.EMPTY, Collections.emptyList(), converter.getClassName(), converter, null))
+                            .withArguments(Collections.singletonList(RecipesUtil.createAnnotationArgument(
+                                    Space.EMPTY, "fallback", RecipesUtil.createBooleanLiteral(true))));
                 }
                 //Removed uri attribute on @EndpointInject, @Produce, and @Consume as you should use value (default) instead.
                 //For example @Produce(uri = "kafka:cheese") should be changed to @Produce("kafka:cheese")
-                if (a.getType().toString().equals("org.apache.camel.EndpointInject")) {
-                    Optional<String> originalValue = RecipesUtil.getValueOfArgs(a.getArguments(), "uri");
-                    if (originalValue.isPresent()) {
-                        return RecipesUtil.createAnnotation(annotation, "EndpointInject", s -> s.startsWith("uri="),
-                                originalValue.get());
-                    }
-                }
-                //Removed uri attribute on @EndpointInject, @Produce, and @Consume as you should use value (default) instead.
-                //For example @Produce(uri = "kafka:cheese") should be changed to @Produce("kafka:cheese")
-                else if (a.getType().toString().equals("org.apache.camel.Produce")) {
-                    Optional<String> originalValue = RecipesUtil.getValueOfArgs(a.getArguments(), "uri");
-                    if (originalValue.isPresent()) {
-                        return RecipesUtil.createAnnotation(annotation, "Produce", s -> s.startsWith("uri="),
-                                originalValue.get());
-                    }
-                }
-                //Removed uri attribute on @EndpointInject, @Produce, and @Consume as you should use value (default) instead.
-                //For example @Produce(uri = "kafka:cheese") should be changed to @Produce("kafka:cheese")
-                else if (a.getType().toString().equals("org.apache.camel.Consume")) {
-                    Optional<String> originalValue = RecipesUtil.getValueOfArgs(a.getArguments(), "uri");
-                    if (originalValue.isPresent()) {
-                        return RecipesUtil.createAnnotation(annotation, "Consume", s -> s.startsWith("uri="),
-                                originalValue.get());
-                    }
+                if (a.getType().toString().equals("org.apache.camel.EndpointInject") ||
+                        a.getType().toString().equals("org.apache.camel.Produce") ||
+                        a.getType().toString().equals("org.apache.camel.Consume")) {
+                    return replaceUriWithValue(a);
                 }
                 // Removed label on @UriEndpoint as you should use category instead.
                 else if (a.getType().toString().equals("org.apache.camel.spi.UriEndpoint")) {
-
-                    Optional<String> originalValue = RecipesUtil.getValueOfArgs(a.getArguments(), "label");
-                    if (originalValue.isPresent()) {
-                        maybeAddImport("org.apache.camel.Category", null, false);
-
-                        String newValue;
-                        try {
-                            newValue = RecipesUtil.Category.valueOf(originalValue.get().toUpperCase().replaceAll("\"", ""))
-                                    .getValue();
-                        } catch (IllegalArgumentException e) {
-                            newValue = originalValue.get() + "/*unknown_value*/";
-                        }
-
-                        return RecipesUtil.createAnnotation(annotation, "UriEndpoint", s -> s.startsWith("label="),
-                                "category = {Category." + newValue + "}");
-                    }
+                    return replaceLabelWithCategory(a);
                 }
 
                 return a;
+            }
+
+            private J.Annotation replaceUriWithValue(J.Annotation a) {
+                if (RecipesUtil.findAnnotationArgument(a, "uri") == null) {
+                    return a;
+                }
+                boolean onlyArgument = a.getArguments().size() == 1;
+                return a.withArguments(ListUtils.map(a.getArguments(), arg -> {
+                    if (!RecipesUtil.isAnnotationArgument(arg, "uri")) {
+                        return arg;
+                    }
+                    J.Assignment uri = (J.Assignment) arg;
+                    if (onlyArgument) {
+                        return uri.getAssignment().withPrefix(uri.getPrefix());
+                    }
+                    return uri.withVariable(((J.Identifier) uri.getVariable()).withSimpleName("value"));
+                }));
+            }
+
+            private J.Annotation replaceLabelWithCategory(J.Annotation a) {
+                J.Assignment label = RecipesUtil.findAnnotationArgument(a, "label");
+                if (label == null) {
+                    return a;
+                }
+                String originalValue = label.getAssignment().printTrimmed(getCursor()).replaceAll("\\s", "");
+                J.NewArray categories;
+                try {
+                    String constant = RecipesUtil.Category.valueOf(originalValue.toUpperCase().replaceAll("\"", ""))
+                            .getValue();
+                    maybeAddImport("org.apache.camel.Category", null, false);
+                    categories = RecipesUtil.createArrayInitializer(
+                            RecipesUtil.createConstantReference("org.apache.camel.Category", constant), Space.EMPTY);
+                } catch (IllegalArgumentException e) {
+                    // the label stays a String, which doesn't compile as a category, so the user has to pick one
+                    categories = RecipesUtil.createArrayInitializer(label.getAssignment().withPrefix(Space.EMPTY),
+                            Space.build("", Collections.singletonList(
+                                    new TextComment(true, "unknown_value", "", Markers.EMPTY))));
+                }
+                J.Assignment category = RecipesUtil.createAnnotationArgument(Space.EMPTY, "category", categories);
+                return a.withArguments(ListUtils.map(a.getArguments(), arg -> arg == label ? category : arg));
             }
 
             @Override
@@ -255,13 +265,13 @@ public class CamelAPIsRecipe extends Recipe {
                 //context.adapt(ModelCamelContext.class) -> ((ModelCamelContext) context)
                 else if (getMethodMatcher(M_CONTEXT_ADAPT).matches(mi, false)) {
                     if (mi.getType().isAssignableFrom(Pattern.compile("org.apache.camel.model.ModelCamelContext"))) {
-                        J.Identifier type
-                                = RecipesUtil.createIdentifier(mi.getPrefix(), "ModelCamelContext", "java.lang.Object");
-                        J.ControlParentheses<?> cp
-                                = RecipesUtil.createParentheses(RecipesUtil.createTypeCast(type, mi.getSelect()));
+                        J.Identifier type = RecipesUtil.createIdentifier(
+                                mi.getPrefix(), "ModelCamelContext", "org.apache.camel.model.ModelCamelContext");
+                        J.Parentheses<Expression> cast = RecipesUtil.createParenthesizedExpression(
+                                (Expression) RecipesUtil.createTypeCast(type, mi.getSelect()));
                         //put the type cast into cache in case it is replaced lately
                         mi = RecipesUtil.withMultilineComment(mi, "Method 'adapt' was removed.");
-                        adaptCache.put(method.getId(), cp);
+                        adaptCache.put(method.getId(), cast);
                     } else if (mi.getType().isAssignableFrom(Pattern.compile("org.apache.camel.ExtendedCamelContext"))) {
                         mi = mi.withName(mi.getName().withSimpleName("getCamelContextExtension"))
                                 .withArguments(Collections.emptyList());
@@ -278,23 +288,22 @@ public class CamelAPIsRecipe extends Recipe {
                 //newExchange.getProperty(ExchangePropertyKey.FAILURE_HANDLED) -> newExchange.getExchangeExtension().isFailureHandled()
                 else if (getMethodMatcher(M_EXCHANGE_GET_PROPERTY).matches(mi, false) &&
                         mi.getArguments().get(0).toString().endsWith("FAILURE_HANDLED")) {
-                    mi = mi.withName(mi.getName().withSimpleName("getExchangeExtension().isFailureHandled"))
-                            .withArguments(Collections.emptyList());
+                    mi = RecipesUtil.replaceWithCallChain(
+                            mi, "getExchangeExtension", "isFailureHandled", Collections.emptyList());
                     maybeRemoveImport("org.apache.camel.ExchangePropertyKey");
                 }
                 //exchange.removeProperty(ExchangePropertyKey.FAILURE_HANDLED); -> exchange.getExchangeExtension().setFailureHandled(false);
                 else if (getMethodMatcher(M_EXCHANGE_REMOVE_PROPERTY).matches(mi, false) &&
                         mi.getArguments().get(0).toString().endsWith("FAILURE_HANDLED")) {
-                    mi = mi.withName(mi.getName().withSimpleName("getExchangeExtension().setFailureHandled")).withArguments(
-                            Collections.singletonList(RecipesUtil.createIdentifier(Space.EMPTY, "false", "java.lang.Boolean")));
+                    mi = RecipesUtil.replaceWithCallChain(mi, "getExchangeExtension", "setFailureHandled",
+                            Collections.singletonList(RecipesUtil.createBooleanLiteral(false)));
                     maybeRemoveImport("org.apache.camel.ExchangePropertyKey");
                 }
                 //exchange.setProperty(ExchangePropertyKey.FAILURE_HANDLED, failureHandled); -> exchange.getExchangeExtension().setFailureHandled(failureHandled);
                 else if (getMethodMatcher(M_EXCHANGE_SET_PROPERTY).matches(mi, false) &&
                         mi.getArguments().get(0).toString().endsWith("FAILURE_HANDLED")) {
-                    mi = mi.withName(mi.getName()
-                            .withSimpleName("getExchangeExtension().setFailureHandled"))
-                            .withArguments(Collections.singletonList(mi.getArguments().get(1).withPrefix(Space.EMPTY)));
+                    mi = RecipesUtil.replaceWithCallChain(mi, "getExchangeExtension", "setFailureHandled",
+                            Collections.singletonList(mi.getArguments().get(1).withPrefix(Space.EMPTY)));
                     maybeRemoveImport("org.apache.camel.ExchangePropertyKey");
                 }
                 //'org.apache.camel.catalogCamelCatalog.archetypeCatalogAsXml()` has been removed
@@ -313,9 +322,12 @@ public class CamelAPIsRecipe extends Recipe {
                                     " Method 'getDumpRoutes' returns String value ('xml' or 'yaml' or 'false'). ")));
                 }
                 // (CamelRuntimeCatalog) context.getExtension(RuntimeCamelCatalog.class) -> context.getCamelContextExtension().getContextPlugin(RuntimeCamelCatalog.class);
-                else if (getMethodMatcher(MATCHER_CONTEXT_GET_EXT).matches(mi, false)) {
+                else if (getMethodMatcher(MATCHER_CONTEXT_GET_EXT).matches(mi, false) &&
+                        "getExtension".equals(mi.getSimpleName())) {
 
-                    mi = mi.withName(mi.getName().withSimpleName("getCamelContextExtension().getContextPlugin"))
+                    // keeps the type of getExtension, which MoveGetterToPluginHelper looks for
+                    mi = RecipesUtil.replaceWithCallChain(
+                                    mi, "getCamelContextExtension", "getContextPlugin", mi.getArguments())
                             .withMethodType(mi.getMethodType());
                     //remove type cast before expression
                     if (getCursor().getParent().getValue() instanceof J.TypeCast &&
@@ -335,9 +347,8 @@ public class CamelAPIsRecipe extends Recipe {
 
                 if (adaptCast != null) {
                     J.MethodInvocation mi = (J.MethodInvocation) j;
-                    J.ControlParentheses<?> cp = (J.ControlParentheses<?>) adaptCache.get(adaptCast);
-
-                    return mi.withSelect(cp);
+                    maybeAddImport("org.apache.camel.model.ModelCamelContext");
+                    return mi.withSelect((Expression) adaptCache.get(adaptCast));
                 }
 
                 J removeTypeCast = getCursor().getMessage("remove_type_cast");

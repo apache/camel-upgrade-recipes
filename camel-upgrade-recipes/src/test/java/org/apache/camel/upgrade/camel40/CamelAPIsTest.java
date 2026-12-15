@@ -322,12 +322,11 @@ public class CamelAPIsTest implements RewriteTest {
             }
             """,
           """
-            import org.apache.camel.Category;
             import org.apache.camel.Producer;
             import org.apache.camel.spi.UriEndpoint;
             import org.apache.camel.support.DefaultEndpoint;
 
-            @UriEndpoint(firstVersion = "2.0.0",category = {Category."test"/*unknown_value*/}, lenientProperties = true)
+            @UriEndpoint(firstVersion = "2.0.0",category = {"test"/*unknown_value*/}, lenientProperties = true)
             public class MicrometerEndpoint extends DefaultEndpoint {
                 public Producer createProducer() throws Exception {
                     return null;
