@@ -631,12 +631,13 @@ preconditions:
       groupIdPattern: org.apache.camel
       artifactIdPattern: camel-semantic
 recipeList:
-  - org.openrewrite.java.RemoveMethodInvocations:
+  # unlike RemoveMethodInvocations, also removes the imports of the argument types that only the calls used
+  - org.apache.camel.upgrade.customRecipes.RemoveMethodInvocationsAndImports:
       methodPattern: org.apache.camel.semantic.SemanticAudit decision(..)
   # the class is removed: drop the SemanticAudit.get(context) statement left behind by the call removal
-  - org.openrewrite.java.RemoveMethodInvocations:
+  - org.apache.camel.upgrade.customRecipes.RemoveMethodInvocationsAndImports:
       methodPattern: org.apache.camel.semantic.SemanticAudit get(..)
-  - org.openrewrite.java.RemoveMethodInvocations:
+  - org.apache.camel.upgrade.customRecipes.RemoveMethodInvocationsAndImports:
       methodPattern: org.apache.camel.semantic.SemanticObserver decision(..)
 ---
 type: specs.openrewrite.org/v1beta/recipe
