@@ -150,7 +150,7 @@ public class CamelUpdate412Test implements RewriteTest {
                    </properties>
 
                    	<dependencyManagement>
-                   		<dependencies>>
+                   		<dependencies>
                    			<dependency>
                    				<groupId>io.quarkus.platform</groupId>
                    				<artifactId>quarkus-camel-bom</artifactId>
@@ -183,7 +183,7 @@ public class CamelUpdate412Test implements RewriteTest {
                    </properties>
 
                    	<dependencyManagement>
-                   		<dependencies>>
+                   		<dependencies>
                    			<dependency>
                    				<groupId>io.quarkus.platform</groupId>
                    				<artifactId>quarkus-camel-bom</artifactId>
