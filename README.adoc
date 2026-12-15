@@ -98,6 +98,8 @@ This project is released as standard Apache Camel module.
 ** `camel-latest-version`: the latest Camel release.
 ** `camel4.18-lts-version`, `camel4.22-lts-version`: the latest patch release of each LTS line.
 ** `rewrite-recipe-bom.version`: aligned with https://github.com/quarkusio/quarkus-updates/blob/main/pom.xml[quarkus-updates].
+** `rewrite-maven-plugin.version`: the `org.openrewrite.maven:rewrite-maven-plugin` version managed by that `rewrite-recipe-bom` (`RewriteMavenPluginVersionTest` fails the build when they differ).
+It is published as `rewrite-maven-plugin.version` in the `versions.properties` of the `camel-upgrade-recipes` jar, and `camel update run` runs the recipes of the release with this plugin version.
 * `camel-spring-boot-upgrade-recipes/pom.xml`
 ** `spring-boot-version`, `spring-boot-4.22-lts-version`, `spring-boot-4.18-lts-version`: the `spring-boot-version` of
 the Camel `parent/pom.xml` at the tag of the matching release (`camel-X.Y.Z`).
