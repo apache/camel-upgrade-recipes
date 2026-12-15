@@ -84,7 +84,8 @@ public class CamelCoreRecipe extends Recipe {
 
                 if (getMethodMatcher(M_EXCHANGE_GET_CREATED).matches(mi, false)) {
                     //add call to getClock before call of getCreated
-                    mi = mi.withName(mi.getName().withSimpleName("getClock().getCreated"));
+                    mi = RecipesUtil.withDeclaringType(RecipesUtil.insertCallBefore(mi, "getClock"),
+                            "org.apache.camel.clock.Clock");
                 } else if (getMethodMatcher(M_PROPERTIES_LOOKUP_LOOKUP).matches(mi, false) &&
                         mi.getArguments().size() == 1) { //without the condition, the recipes is applied again
                     //add default value null

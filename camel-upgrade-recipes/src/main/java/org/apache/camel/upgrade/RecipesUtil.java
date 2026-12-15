@@ -282,6 +282,16 @@ public class RecipesUtil {
                 .withArguments(arguments);
     }
 
+    /// Gives the invocation the type of the same method declared by `declaringType`, so that a matcher of the
+    /// method it replaced doesn't match it again.
+    public static J.MethodInvocation withDeclaringType(J.MethodInvocation mi, String declaringType) {
+        JavaType.Method type = mi.getMethodType();
+        if (type == null) {
+            return mi;
+        }
+        return mi.withName(mi.getName().withType(type.withDeclaringType(JavaType.ShallowClass.build(declaringType))));
+    }
+
     // -------------------- other helper methods
 
     public static <T> J.ControlParentheses createParentheses(T t) {
