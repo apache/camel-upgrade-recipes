@@ -207,6 +207,15 @@ public class RecipesUtil {
         return new TextComment(true, text, null, Markers.EMPTY);
     }
 
+    /// Puts a multiline comment in front of the element, unless one with the same text is already there, so that
+    /// a recipe running again returns the element unchanged.
+    public static <T extends J> T withMultilineComment(T element, String text) {
+        if (isCommentBeforeElement(element, text)) {
+            return element;
+        }
+        return element.withComments(Collections.singletonList(createMultinlineComment(text)));
+    }
+
     public static Comment createComment(String text) {
         return new TextComment(false, text, null, Markers.EMPTY);
     }

@@ -79,18 +79,16 @@ public class CamelAPIsRecipe extends Recipe {
                         im.getQualid() != null &&
                         ("Discard".equals(im.getQualid().getSimpleName()) ||
                                 "DiscardOldest".equals(im.getQualid().getSimpleName()))) {
-                    Comment comment = RecipesUtil.createMultinlineComment(String.format(
+                    im = RecipesUtil.withMultilineComment(im, String.format(
                             "'ThreadPoolRejectedPolicy.%s' has been removed, consider using 'ThreadPoolRejectedPolicy.Abort'.",
                             im.getQualid().getSimpleName()));
-                    im = im.withComments(Collections.singletonList(comment));
 
                 }
                 //Removed org.apache.camel.builder.SimpleBuilder.
                 // Was mostly used internally in Camel with the Java DSL in some situations.
                 else if ("org.apache.camel.builder.SimpleBuilder".equals(im.getTypeName())) {
-                    Comment comment = RecipesUtil.createMultinlineComment(String.format(
+                    im = RecipesUtil.withMultilineComment(im, String.format(
                             "'%s' has been removed, (class was used internally).", SimpleBeanInfo.class.getCanonicalName()));
-                    im = im.withComments(Collections.singletonList(comment));
 
                 }
 
@@ -142,10 +140,9 @@ public class CamelAPIsRecipe extends Recipe {
                 if (("Discard".equals(fa.getSimpleName()) || "DiscardOldest".equals(fa.getSimpleName())) &&
                         fa.getType() != null && fa.getType().isAssignableFrom(
                         Pattern.compile("org.apache.camel.util.concurrent.ThreadPoolRejectedPolicy"))) {
-                    Comment comment = RecipesUtil.createMultinlineComment(String.format(
+                    fa = RecipesUtil.withMultilineComment(fa, String.format(
                             "'ThreadPoolRejectedPolicy.%s' has been removed, consider using 'ThreadPoolRejectedPolicy.Abort'.",
                             fa.getSimpleName()));
-                    fa = fa.withComments(Collections.singletonList(comment));
 
                 }
 
@@ -166,10 +163,9 @@ public class CamelAPIsRecipe extends Recipe {
                         md.getParameters().get(0) instanceof J.VariableDeclarations &&
                         ((J.VariableDeclarations) md.getParameters().get(0)).getType()
                                 .isAssignableFrom(Pattern.compile("org.apache.camel.CamelContext"))) {
-                    Comment comment = RecipesUtil.createMultinlineComment(String.format(
+                    md = RecipesUtil.withMultilineComment(md, String.format(
                             " Method '%s' was removed from `%s`, consider using 'beforeConfigure' or 'afterConfigure'. ",
                             md.getSimpleName(), "org.apache.camel.main.MainListener"));
-                    md = md.withComments(Collections.singletonList(comment));
                 }
 
                 return md;
@@ -253,9 +249,8 @@ public class CamelAPIsRecipe extends Recipe {
                 }
                 // ProducerTemplate.asyncCallback() has been replaced by 'asyncSend(') or 'asyncRequest()'
                 else if (getMethodMatcher(M_PRODUCER_TEMPLATE_ASYNC_CALLBACK).matches(mi, false)) {
-                    Comment comment = RecipesUtil.createMultinlineComment(String.format(
+                    mi = RecipesUtil.withMultilineComment(mi, String.format(
                             " Method '%s()' has been replaced by 'asyncSend()' or 'asyncRequest()'.", mi.getSimpleName()));
-                    mi = mi.withComments(Collections.singletonList(comment));
                 }
                 //context.adapt(ModelCamelContext.class) -> ((ModelCamelContext) context)
                 else if (getMethodMatcher(M_CONTEXT_ADAPT).matches(mi, false)) {
@@ -265,8 +260,7 @@ public class CamelAPIsRecipe extends Recipe {
                         J.ControlParentheses<?> cp
                                 = RecipesUtil.createParentheses(RecipesUtil.createTypeCast(type, mi.getSelect()));
                         //put the type cast into cache in case it is replaced lately
-                        mi = mi.withComments(
-                                Collections.singletonList(RecipesUtil.createMultinlineComment("Method 'adapt' was removed.")));
+                        mi = RecipesUtil.withMultilineComment(mi, "Method 'adapt' was removed.");
                         adaptCache.put(method.getId(), cp);
                     } else if (mi.getType().isAssignableFrom(Pattern.compile("org.apache.camel.ExtendedCamelContext"))) {
                         mi = mi.withName(mi.getName().withSimpleName("getCamelContextExtension"))
@@ -305,13 +299,12 @@ public class CamelAPIsRecipe extends Recipe {
                 }
                 //'org.apache.camel.catalogCamelCatalog.archetypeCatalogAsXml()` has been removed
                 else if (getMethodMatcher(M_CATALOG_ARCHETYPE_AS_XML).matches(mi, false)) {
-                    mi = mi.withComments(Collections.singletonList(
-                            RecipesUtil.createMultinlineComment(" Method '" + mi.getSimpleName() + "' has been removed. ")));
+                    mi = RecipesUtil.withMultilineComment(mi, " Method '" + mi.getSimpleName() + "' has been removed. ");
                 }
                 //context().setDumpRoutes(true); -> context().setDumpRoutes("xml");(or "yaml")
                 else if (getMethodMatcher(M_CONTEXT_SET_DUMP_ROUTES).matches(mi, false)) {
-                    mi = mi.withComments(Collections.singletonList(RecipesUtil.createMultinlineComment(
-                            " Method '" + mi.getSimpleName() + "' accepts String parameter ('xml' or 'yaml' or 'false'). ")));
+                    mi = RecipesUtil.withMultilineComment(mi,
+                            " Method '" + mi.getSimpleName() + "' accepts String parameter ('xml' or 'yaml' or 'false'). ");
                 }
                 //Boolean isDumpRoutes(); -> getDumpRoutes(); with returned type String
                 else if (getMethodMatcher(M_CONTEXT_IS_DUMP_ROUTES).matches(mi, false)) {
