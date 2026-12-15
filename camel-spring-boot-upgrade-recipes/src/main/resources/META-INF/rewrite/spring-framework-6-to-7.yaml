@@ -22,15 +22,15 @@ displayName: Upgrade Spring Framework from 6.* to 7.*
 description: Upgrades Spring Framework dependencies from 6.* to 7.*.
 recipeList:
   # Update Spring Framework version property
-  - org.openrewrite.maven.ChangePropertyValue:
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring.version
-      newValue: ${springframework-4.22-lts-version}
-  - org.openrewrite.maven.ChangePropertyValue:
+      newVersion: ${springframework-4.22-lts-version}
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-framework.version
-      newValue: ${springframework-4.22-lts-version}
-  - org.openrewrite.maven.ChangePropertyValue:
+      newVersion: ${springframework-4.22-lts-version}
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: springframework-version
-      newValue: ${springframework-4.22-lts-version}
+      newVersion: ${springframework-4.22-lts-version}
   # Update Spring Framework dependencies
   - org.openrewrite.maven.UpgradeDependencyVersion:
       groupId: org.springframework

@@ -37,13 +37,15 @@ import static org.openrewrite.yaml.Assertions.yaml;
  */
 public class CamelUpdate424Test implements RewriteTest {
 
+    private static final String IBM_COS_REMOVE_COMMENT = " CAMEL-25898: since Camel 4.24.0 the ibm-cos producer takes the bucket from CamelIBMCOSOverrideBucketName, which this upgrade set instead of CamelIBMCOSBucketName. Where this removes the bucket the route set, or excludes it from a removal, do the same with CamelIBMCOSOverrideBucketName; keep CamelIBMCOSBucketName for the header an ibm-cos consumer sets.";
+
     @Override
     public void defaults(RecipeSpec spec) {
         CamelTestUtil.recipe(spec, CamelTestUtil.CamelVersion.v4_24, true)
                 .parser(CamelTestUtil.parserFromClasspath(CamelTestUtil.CamelVersion.v4_23,
                         "camel-core-model", "camel-api", "camel-support", "camel-endpointdsl", "camel-toon", "camel-diagram",
                         "camel-huaweicloud-smn", "camel-minio", "camel-typesafe-ai", "camel-aws-bedrock", "camel-semantic",
-                        "camel-jacksonxml", "camel-jackson3xml", "bcprov-jdk18on"))
+                        "camel-jacksonxml", "camel-jackson3xml", "bcprov-jdk18on", "camel-ibm-cos"))
                 .typeValidationOptions(TypeValidation.none())
                 .expectedCyclesThatMakeChanges(1);
     }
@@ -1163,6 +1165,664 @@ public class CamelUpdate424Test implements RewriteTest {
                                     <marshal>
                                         <toon lengthMarker="true"/>
                                     </marshal>
+                                </route>
+                                """
+                        )
+                )
+        );
+    }
+
+    /**
+     * DeleteKey would remove the toon data format, and with it the marshal or unmarshal step, when lengthMarker is its
+     * only option: the data format stays, with its default options.
+     */
+    @Test
+    void removeToonLengthMarkerKeepsTheDataFormat() {
+        rewriteRun(
+                mavenProject("test-toon-only-length-marker",
+                        pomWith("camel-toon"),
+                        //language=yaml
+                        yaml(
+                                """
+                                - dataFormats:
+                                    - toon:
+                                        lengthMarker: true
+                                    - toon:
+                                        lengthMarker: true
+                                        id: strictToon
+                                        strict: true
+                                - route:
+                                    from:
+                                      uri: "direct:in"
+                                      steps:
+                                        - marshal:
+                                            toon:
+                                              lengthMarker: true
+                                        - unmarshal:
+                                            toon:
+                                              lengthMarker: true
+                                        - unmarshal:
+                                            toon:
+                                              lengthMarker: true
+                                              strict: false
+                                        - to: "mock:out"
+                                """,
+                                """
+                                - dataFormats:
+                                    - toon: {}
+                                    - toon:
+                                        id: strictToon
+                                        strict: true
+                                - route:
+                                    from:
+                                      uri: "direct:in"
+                                      steps:
+                                        - marshal:
+                                            toon: {}
+                                        - unmarshal:
+                                            toon: {}
+                                        - unmarshal:
+                                            toon:
+                                              strict: false
+                                        - to: "mock:out"
+                                """
+                        )
+                )
+        );
+    }
+
+    /** Flow-style data formats, also with the trailing comma OpenRewrite keeps before the closing brace. */
+    @Test
+    void removeToonLengthMarkerFromFlowMappings() {
+        rewriteRun(
+                mavenProject("test-toon-flow",
+                        pomWith("camel-toon"),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:in"
+                                      steps:
+                                        - marshal:
+                                            toon: { lengthMarker: true, }
+                                        - unmarshal:
+                                            toon: { lengthMarker: true }
+                                        - unmarshal:
+                                            toon: { strict: false, lengthMarker: true }
+                                        - unmarshal:
+                                            toon: {
+                                              lengthMarker: true,
+                                              # strict: false
+                                            }
+                                        - unmarshal:
+                                            toon: { lengthMarker: true # strict: false
+                                            , }
+                                        - to: "mock:out"
+                                """,
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:in"
+                                      steps:
+                                        - marshal:
+                                            toon: {}
+                                        - unmarshal:
+                                            toon: {}
+                                        - unmarshal:
+                                            toon: { strict: false }
+                                        - unmarshal:
+                                            toon: {
+                                              # strict: false
+                                            }
+                                        - unmarshal:
+                                            toon: { # strict: false
+                                            }
+                                        - to: "mock:out"
+                                """
+                        )
+                )
+        );
+    }
+
+    @Test
+    void ibmCosOverrideBucketNameJava() {
+        rewriteRun(
+                mavenProject("test-ibm-cos",
+                        pomWith("camel-ibm-cos"),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+                                import org.apache.camel.component.ibm.cos.IBMCOSConstants;
+
+                                public class IbmCosRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("ibm-cos:source")
+                                            .log("consumed from ${header.CamelIBMCOSBucketName}")
+                                            .filter(header("CamelIBMCOSBucketName").isEqualTo("source"))
+                                            .setHeader("CamelIBMCOSBucketName", constant("archive"))
+                                            .setHeader(IBMCOSConstants.BUCKET_NAME, constant("archive"))
+                                            .process(exchange -> {
+                                                String from = exchange.getIn().getHeader("CamelIBMCOSBucketName", String.class);
+                                                exchange.getIn().setHeader("CamelIBMCOSBucketName", from + "-archive");
+                                            })
+                                            .to("ibm-cos:target?operation=deleteBucket");
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+                                import org.apache.camel.component.ibm.cos.IBMCOSConstants;
+
+                                public class IbmCosRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("ibm-cos:source")
+                                            .log("consumed from ${header.CamelIBMCOSBucketName}")
+                                            .filter(header("CamelIBMCOSBucketName").isEqualTo("source"))
+                                            .setHeader("CamelIBMCOSOverrideBucketName", constant("archive"))
+                                            .setHeader(IBMCOSConstants.OVERRIDE_BUCKET_NAME, constant("archive"))
+                                            .process(exchange -> {
+                                                String from = exchange.getIn().getHeader("CamelIBMCOSBucketName", String.class);
+                                                exchange.getIn().setHeader("CamelIBMCOSOverrideBucketName", from + "-archive");
+                                            })
+                                            .to("ibm-cos:target?operation=deleteBucket");
+                                    }
+                                }
+                                """
+                        ),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.builder.endpoint.EndpointRouteBuilder;
+
+                                public class IbmCosDslRoute extends EndpointRouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from(ibmCos("source"))
+                                            .setHeader(ibmCos().iBMCOSBucketName(), constant("archive"))
+                                            .to(ibmCos("target"));
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.builder.endpoint.EndpointRouteBuilder;
+
+                                public class IbmCosDslRoute extends EndpointRouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from(ibmCos("source"))
+                                            .setHeader(ibmCos().iBMCOSOverrideBucketName(), constant("archive"))
+                                            .to(ibmCos("target"));
+                                    }
+                                }
+                                """
+                        )
+                )
+        );
+    }
+
+    @Test
+    void ibmCosOverrideBucketNameXmlAndYaml() {
+        rewriteRun(
+                mavenProject("test-ibm-cos-dsl",
+                        pomWith("camel-ibm-cos"),
+                        //language=xml
+                        xml(
+                                """
+                                <route xmlns="http://camel.apache.org/schema/spring">
+                                    <from uri="ibm-cos:source"/>
+                                    <log message="consumed from ${header.CamelIBMCOSBucketName}"/>
+                                    <setHeader name="CamelIBMCOSBucketName">
+                                        <constant>archive</constant>
+                                    </setHeader>
+                                    <to uri="ibm-cos:target"/>
+                                </route>
+                                """,
+                                """
+                                <route xmlns="http://camel.apache.org/schema/spring">
+                                    <from uri="ibm-cos:source"/>
+                                    <log message="consumed from ${header.CamelIBMCOSBucketName}"/>
+                                    <setHeader name="CamelIBMCOSOverrideBucketName">
+                                        <constant>archive</constant>
+                                    </setHeader>
+                                    <to uri="ibm-cos:target"/>
+                                </route>
+                                """
+                        ),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "ibm-cos:source"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSBucketName
+                                            simple: "${header.CamelIBMCOSBucketName}-archive"
+                                        - to:
+                                            uri: "ibm-cos:target"
+                                """,
+                                """
+                                - route:
+                                    from:
+                                      uri: "ibm-cos:source"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSOverrideBucketName
+                                            simple: "${header.CamelIBMCOSBucketName}-archive"
+                                        - to:
+                                            uri: "ibm-cos:target"
+                                """
+                        )
+                )
+        );
+    }
+
+    /**
+     * In a file that sets the bucket, removeHeader may remove the override the route set before another producer, or
+     * the header an ibm-cos consumer set: it gets a review comment, whatever the form and the case of the name.
+     * Elsewhere it removes the header the consumer set and stays.
+     */
+    @Test
+    void ibmCosRemoveHeaderIsFlaggedWhereTheBucketIsSet() {
+        rewriteRun(
+                mavenProject("test-ibm-cos-remove",
+                        pomWith("camel-ibm-cos"),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.builder.endpoint.EndpointRouteBuilder;
+
+                                public class IbmCosCleanupRoute extends EndpointRouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("direct:cleanup")
+                                            .setHeader("CamelIBMCOSBucketName", constant("archive"))
+                                            .to("ibm-cos:main?operation=headBucket")
+                                            .removeHeader("CamelIBMCOSBucketName")
+                                            .removeHeader("CamelIbmCosBucketName")
+                                            .removeHeader(ibmCos().iBMCOSBucketName())
+                                            .removeHeaders("CamelIBMCOSBucketName")
+                                            .removeHeaders("Camel*", "CamelIBMCOSBucketName")
+                                            .to("ibm-cos:main?operation=deleteBucket");
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.builder.endpoint.EndpointRouteBuilder;
+
+                                public class IbmCosCleanupRoute extends EndpointRouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("direct:cleanup")
+                                            .setHeader("CamelIBMCOSOverrideBucketName", constant("archive"))
+                                            .to("ibm-cos:main?operation=headBucket")
+                                            .removeHeader(/*%1$s*/"CamelIBMCOSBucketName")
+                                            .removeHeader(/*%1$s*/"CamelIbmCosBucketName")
+                                            .removeHeader(/*%1$s*/ibmCos().iBMCOSBucketName())
+                                            .removeHeaders(/*%1$s*/"CamelIBMCOSBucketName")
+                                            .removeHeaders("Camel*", /*%1$s*/"CamelIBMCOSBucketName")
+                                            .to("ibm-cos:main?operation=deleteBucket");
+                                    }
+                                }
+                                """.formatted(IBM_COS_REMOVE_COMMENT)
+                        ),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                public class IbmCosCopyRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("ibm-cos:source")
+                                            .removeHeader("CamelIBMCOSBucketName")
+                                            .to("ibm-cos:target");
+                                    }
+                                }
+                                """
+                        ),
+                        //language=xml
+                        xml(
+                                """
+                                <route xmlns="http://camel.apache.org/schema/spring">
+                                    <from uri="direct:cleanup"/>
+                                    <setHeader name="CamelIBMCOSBucketName">
+                                        <constant>archive</constant>
+                                    </setHeader>
+                                    <to uri="ibm-cos:main?operation=headBucket"/>
+                                    <removeHeader name="CamelIBMCOSBucketName"/>
+                                    <removeHeaders pattern="CamelIBMCOSBucketName"/>
+                                    <removeHeaders pattern="Camel*" excludePattern="CamelIBMCOSBucketName"/>
+                                    <to uri="ibm-cos:main?operation=deleteBucket"/>
+                                </route>
+                                """,
+                                """
+                                <route xmlns="http://camel.apache.org/schema/spring">
+                                    <from uri="direct:cleanup"/>
+                                    <setHeader name="CamelIBMCOSOverrideBucketName">
+                                        <constant>archive</constant>
+                                    </setHeader>
+                                    <to uri="ibm-cos:main?operation=headBucket"/>
+                                    <!--%1$s-->
+                                    <removeHeader name="CamelIBMCOSBucketName"/>
+                                    <!--%1$s-->
+                                    <removeHeaders pattern="CamelIBMCOSBucketName"/>
+                                    <!--%1$s-->
+                                    <removeHeaders pattern="Camel*" excludePattern="CamelIBMCOSBucketName"/>
+                                    <to uri="ibm-cos:main?operation=deleteBucket"/>
+                                </route>
+                                """.formatted(IBM_COS_REMOVE_COMMENT),
+                                spec -> spec.path("src/main/resources/cleanup.xml")
+                        ),
+                        //language=xml
+                        xml(
+                                """
+                                <route xmlns="http://camel.apache.org/schema/spring">
+                                    <from uri="ibm-cos:source"/>
+                                    <removeHeader name="CamelIBMCOSBucketName"/>
+                                    <to uri="ibm-cos:target"/>
+                                </route>
+                                """,
+                                spec -> spec.path("src/main/resources/copy.xml")
+                        ),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:cleanup"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSBucketName
+                                            constant: archive
+                                        - to: "ibm-cos:main?operation=headBucket"
+                                        - removeHeader:
+                                            name: CamelIBMCOSBucketName
+                                        - removeHeader: CamelIBMCOSBucketName
+                                        - removeHeaders:
+                                            pattern: camelIbmCosBucketName
+                                        - removeHeaders:
+                                            description: "a step that removes the bucket the route set before it calls the next producer, so that it uses the bucket of its endpoint"
+                                            pattern: CamelIBMCOSBucketName
+                                        - removeHeaders:
+                                            pattern: "Camel*"
+                                            excludePattern: CamelIBMCOSBucketName
+                                        - removeHeader: >-
+                                            CamelIBMCOSBucketName
+                                        - to: "ibm-cos:main?operation=deleteBucket"
+                                """,
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:cleanup"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSOverrideBucketName
+                                            constant: archive
+                                        - to: "ibm-cos:main?operation=headBucket"
+                                        #%1$s
+                                        - removeHeader:
+                                            name: CamelIBMCOSBucketName
+                                        #%1$s
+                                        - removeHeader: CamelIBMCOSBucketName
+                                        #%1$s
+                                        - removeHeaders:
+                                            pattern: camelIbmCosBucketName
+                                        #%1$s
+                                        - removeHeaders:
+                                            description: "%2$s"
+                                            pattern: CamelIBMCOSBucketName
+                                        #%1$s
+                                        - removeHeaders:
+                                            pattern: "Camel*"
+                                            excludePattern: CamelIBMCOSBucketName
+                                        #%1$s
+                                        - removeHeader: >-
+                                            CamelIBMCOSBucketName
+                                        - to: "ibm-cos:main?operation=deleteBucket"
+                                """.formatted(IBM_COS_REMOVE_COMMENT, "a step that removes the bucket the route set before it calls the next producer, so that it uses the bucket of its endpoint"),
+                                spec -> spec.path("src/main/resources/cleanup.camel.yaml")
+                        ),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "ibm-cos:source"
+                                      steps:
+                                        - removeHeader:
+                                            name: CamelIBMCOSBucketName
+                                        - removeHeader: CamelIBMCOSBucketName
+                                        - to: "ibm-cos:target"
+                                """,
+                                spec -> spec.path("src/main/resources/copy.camel.yaml")
+                        )
+                )
+        );
+    }
+
+    /**
+     * A removal the comment cannot be put in front of, a step parsed as a scalar or in a flow sequence of steps, puts
+     * the comment at the top of the file.
+     */
+    @Test
+    void ibmCosCompactYamlRemovalIsFlaggedAtTheTop() {
+        rewriteRun(
+                mavenProject("test-ibm-cos-compact",
+                        pomWith("camel-ibm-cos"),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:cleanup"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSBucketName
+                                            constant: archive
+                                        - to: "ibm-cos:main?operation=headBucket"
+                                        - removeHeader:
+                                            name: CamelIBMCOSBucketName
+                                        - {removeHeader: CamelIBMCOSBucketName}
+                                        - to: "ibm-cos:main?operation=deleteBucket"
+                                """,
+                                """
+                                #%1$s
+                                - route:
+                                    from:
+                                      uri: "direct:cleanup"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSOverrideBucketName
+                                            constant: archive
+                                        - to: "ibm-cos:main?operation=headBucket"
+                                        #%1$s
+                                        - removeHeader:
+                                            name: CamelIBMCOSBucketName
+                                        - {removeHeader: CamelIBMCOSBucketName}
+                                        - to: "ibm-cos:main?operation=deleteBucket"
+                                """.formatted(IBM_COS_REMOVE_COMMENT),
+                                spec -> spec.path("src/main/resources/scalar.camel.yaml")
+                        ),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:cleanup"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSBucketName
+                                            constant: archive
+                                        - to: "ibm-cos:main?operation=headBucket"
+                                        - pipeline:
+                                            steps: [{ removeHeader: { name: CamelIBMCOSBucketName } }]
+                                        - to: "ibm-cos:main?operation=deleteBucket"
+                                """,
+                                """
+                                #%1$s
+                                - route:
+                                    from:
+                                      uri: "direct:cleanup"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSOverrideBucketName
+                                            constant: archive
+                                        - to: "ibm-cos:main?operation=headBucket"
+                                        - pipeline:
+                                            steps: [{ removeHeader: { name: CamelIBMCOSBucketName } }]
+                                        - to: "ibm-cos:main?operation=deleteBucket"
+                                """.formatted(IBM_COS_REMOVE_COMMENT),
+                                spec -> spec.path("src/main/resources/flow.camel.yaml")
+                        )
+                )
+        );
+    }
+
+    /** As the headers of a message, the name of a setter is matched without regard to case. */
+    @Test
+    void ibmCosMixedCaseSetterIsRenamed() {
+        rewriteRun(
+                mavenProject("test-ibm-cos-case",
+                        pomWith("camel-ibm-cos"),
+                        //language=java
+                        java(
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                public class IbmCosCaseRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("direct:archive")
+                                            .setHeader("camelIbmCosBucketName", constant("archive"))
+                                            .process(exchange -> exchange.getMessage().setHeader("CAMELIBMCOSBUCKETNAME", "archive"))
+                                            .to("ibm-cos:main");
+                                    }
+                                }
+                                """,
+                                """
+                                import org.apache.camel.builder.RouteBuilder;
+
+                                public class IbmCosCaseRoute extends RouteBuilder {
+                                    @Override
+                                    public void configure() {
+                                        from("direct:archive")
+                                            .setHeader("CamelIBMCOSOverrideBucketName", constant("archive"))
+                                            .process(exchange -> exchange.getMessage().setHeader("CamelIBMCOSOverrideBucketName", "archive"))
+                                            .to("ibm-cos:main");
+                                    }
+                                }
+                                """
+                        ),
+                        //language=xml
+                        xml(
+                                """
+                                <route xmlns="http://camel.apache.org/schema/spring">
+                                    <from uri="direct:archive"/>
+                                    <setHeader name="camelIBMCOSBucketName">
+                                        <constant>archive</constant>
+                                    </setHeader>
+                                    <to uri="ibm-cos:main"/>
+                                </route>
+                                """,
+                                """
+                                <route xmlns="http://camel.apache.org/schema/spring">
+                                    <from uri="direct:archive"/>
+                                    <setHeader name="CamelIBMCOSOverrideBucketName">
+                                        <constant>archive</constant>
+                                    </setHeader>
+                                    <to uri="ibm-cos:main"/>
+                                </route>
+                                """,
+                                spec -> spec.path("src/main/resources/case.xml")
+                        ),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:archive"
+                                      steps:
+                                        - setHeader:
+                                            name: camelIbmCosBucketName
+                                            constant: archive
+                                        - to: "ibm-cos:main"
+                                """,
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:archive"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSOverrideBucketName
+                                            constant: archive
+                                        - to: "ibm-cos:main"
+                                """,
+                                spec -> spec.path("src/main/resources/case.camel.yaml")
+                        )
+                )
+        );
+    }
+
+    /** A read of the header after the removal of another one is not a removal of it. */
+    @Test
+    void ibmCosYamlReadAfterAnotherRemovalIsNotFlagged() {
+        rewriteRun(
+                mavenProject("test-ibm-cos-read",
+                        pomWith("camel-ibm-cos"),
+                        //language=yaml
+                        yaml(
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:archive"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSBucketName
+                                            constant: archive
+                                        - removeHeader:
+                                            name: foo
+                                        - log: "${header.CamelIBMCOSBucketName}"
+                                        - to: "ibm-cos:main"
+                                """,
+                                """
+                                - route:
+                                    from:
+                                      uri: "direct:archive"
+                                      steps:
+                                        - setHeader:
+                                            name: CamelIBMCOSOverrideBucketName
+                                            constant: archive
+                                        - removeHeader:
+                                            name: foo
+                                        - log: "${header.CamelIBMCOSBucketName}"
+                                        - to: "ibm-cos:main"
+                                """,
+                                spec -> spec.path("src/main/resources/read.camel.yaml")
+                        )
+                )
+        );
+    }
+
+    @Test
+    void ibmCosWithoutDependencyIsUntouched() {
+        rewriteRun(
+                spec -> spec.expectedCyclesThatMakeChanges(CamelTestUtil.isRecipeOverridden() ? 1 : 0),
+                mavenProject("test-no-ibm-cos",
+                        pomWith("camel-core"),
+                        //language=xml
+                        xml(
+                                """
+                                <route xmlns="http://camel.apache.org/schema/spring">
+                                    <from uri="direct:in"/>
+                                    <setHeader name="CamelIBMCOSBucketName">
+                                        <constant>archive</constant>
+                                    </setHeader>
+                                    <to uri="mock:out"/>
                                 </route>
                                 """
                         )

@@ -115,6 +115,23 @@
                 </includes>
             </resource>
         </resources>
+        <testResources>
+            <!-- only the Spring target versions are filtered, the fixtures are copied as they are -->
+            <testResource>
+                <directory>src/test/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>spring-versions.properties</include>
+                </includes>
+            </testResource>
+            <testResource>
+                <directory>src/test/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>spring-versions.properties</exclude>
+                </excludes>
+            </testResource>
+        </testResources>
         <pluginManagement>
             <plugins>
                 <plugin>

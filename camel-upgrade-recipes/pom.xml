@@ -752,6 +752,12 @@
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>org.apache.camel</groupId>
+                                    <artifactId>camel-ibm-cos</artifactId>
+                                    <version>${camel4.23-version}</version>
+                                    <outputDirectory>${rewrite-tmp-classpath}</outputDirectory>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>org.apache.camel</groupId>
                                     <artifactId>camel-diagram</artifactId>
                                     <version>${camel4.23-version}</version>
                                     <outputDirectory>${rewrite-tmp-classpath}</outputDirectory>

@@ -56,6 +56,7 @@ recipeList:
   - org.apache.camel.upgrade.camel424.removeSemanticAuditDecisionCalls
   - org.apache.camel.upgrade.camel424.migrateJacksonXmlTypeConverterConstant
   - org.apache.camel.upgrade.camel424.migrateJackson3XmlTypeConverterConstant
+  - org.apache.camel.upgrade.camel424.migrateIbmCosOverrideBucketName
 ---
 ## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_24.adoc#undertow-servlet-implementation
 type: specs.openrewrite.org/v1beta/recipe
@@ -411,12 +412,13 @@ recipeList:
       methodPattern: org.apache.camel.model.dataformat.ToonDataFormat setLengthMarker(..)
   - org.openrewrite.java.RemoveMethodInvocations:
       methodPattern: org.apache.camel.dataformat.toon.ToonDataFormat setLengthMarker(..)
-  # the toon data format of the Camel YAML DSL, not a key of the same name elsewhere in an application yaml
-  - org.openrewrite.yaml.DeleteKey:
+  # the toon data format of the Camel YAML DSL, not a key of the same name elsewhere in an application yaml; unlike
+  # DeleteKey, a toon data format whose only option was lengthMarker stays (as toon: {}) with its marshal step
+  - org.apache.camel.upgrade.customRecipes.DeleteYamlKeyKeepingParent:
       keyPath: $..marshal.toon.lengthMarker
-  - org.openrewrite.yaml.DeleteKey:
+  - org.apache.camel.upgrade.customRecipes.DeleteYamlKeyKeepingParent:
       keyPath: $..unmarshal.toon.lengthMarker
-  - org.openrewrite.yaml.DeleteKey:
+  - org.apache.camel.upgrade.customRecipes.DeleteYamlKeyKeepingParent:
       keyPath: $..dataFormats[*].toon.lengthMarker
   - org.openrewrite.properties.DeleteProperty:
       propertyKey: camel.dataformat.toon.length-marker
@@ -683,3 +685,31 @@ recipeList:
   - org.apache.camel.upgrade.customRecipes.ChangeComponentUriRecipe:
       uriPattern: "^as2:(//)?client/send(?!.*(?:[?&]|&amp;)ediMessageContentType=)(.*?(?:[?&]|&amp;))ediMessageType=(.*)$"
       replacement: "as2:${1}client/send${2}ediMessageContentType=${3}"
+---
+## https://github.com/apache/camel/blob/main/docs/user-manual/modules/ROOT/pages/camel-4x-upgrade-guide-4_24.adoc#camel-ibm-cos---the-producer-takes-the-bucket-from-the-camelibmcosoverridebucketname-header-breaking-change
+type: specs.openrewrite.org/v1beta/recipe
+name: org.apache.camel.upgrade.camel424.migrateIbmCosOverrideBucketName
+displayName: Migrate a set CamelIBMCOSBucketName header to CamelIBMCOSOverrideBucketName
+description: >-
+  The ibm-cos producer no longer reads CamelIBMCOSBucketName, which the consumer sets to the bucket an object was
+  consumed from; a route picks the bucket of a producer operation with CamelIBMCOSOverrideBucketName. Renames the
+  header only where a route sets it (literal, IBMCOSConstants.BUCKET_NAME, Endpoint DSL iBMCOSBucketName()); reads of
+  the consumer header are left alone. In a file that sets it, removeHeader of CamelIBMCOSBucketName (or removeHeaders
+  with it as pattern or exclude pattern) gets a review comment: it may act on the bucket the route set, the override
+  now. Left to a review as well: setHeaders, a statically imported BUCKET_NAME, the compact YAML form
+  setHeader: {name: ..., ...}, a ProducerTemplate (sendBodyAndHeader, ...), FluentProducerTemplate.withHeader and a
+  map of headers. Not in 4.22.3 or 4.18.6.
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.camel
+      artifactIdPattern: camel-ibm-cos
+recipeList:
+  - org.apache.camel.upgrade.camel418_6.RenameHeaderWhenSet:
+      oldHeaderName: CamelIBMCOSBucketName
+      newHeaderName: CamelIBMCOSOverrideBucketName
+      constantClass: org.apache.camel.component.ibm.cos.IBMCOSConstants
+      oldConstantName: BUCKET_NAME
+      newConstantName: OVERRIDE_BUCKET_NAME
+      oldHeaderNameBuilderMethod: org.apache.camel.builder.endpoint.dsl.IBMCOSEndpointBuilderFactory.IBMCOSHeaderNameBuilder iBMCOSBucketName()
+      newHeaderNameBuilderMethod: iBMCOSOverrideBucketName
+      removeHeaderComment: " CAMEL-25898: since Camel 4.24.0 the ibm-cos producer takes the bucket from CamelIBMCOSOverrideBucketName, which this upgrade set instead of CamelIBMCOSBucketName. Where this removes the bucket the route set, or excludes it from a removal, do the same with CamelIBMCOSOverrideBucketName; keep CamelIBMCOSBucketName for the header an ibm-cos consumer sets."

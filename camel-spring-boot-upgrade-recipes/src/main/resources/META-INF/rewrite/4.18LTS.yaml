@@ -34,13 +34,11 @@ recipeList:
       groupId: '*camel*'
       artifactId: 'camel-spring-boot-bom'
       newVersion: @camel4.18-lts-version@
+  # every Camel Spring Boot artifact, not only the BOMs: a starter with a version of its own must match the patch
+  # recipes chained above (a 4.18.5 camel-pubnub-starter does not read the header camel418_6 renames)
   - org.openrewrite.maven.UpgradeDependencyVersion:
       groupId: 'org.apache.camel.springboot'
-      artifactId: 'spring-boot'
-      newVersion: @camel4.18-lts-version@
-  - org.openrewrite.maven.UpgradeDependencyVersion:
-      groupId: 'org.apache.camel.springboot'
-      artifactId: 'camel-spring-boot-dependencies'
+      artifactId: '*'
       newVersion: @camel4.18-lts-version@
   # Also update property-managed BOMs. UpgradeDependencyVersion resolves the target
   # version from maven-metadata.xml; when that file is absent (e.g. staging repos),

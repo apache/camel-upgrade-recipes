@@ -24,17 +24,20 @@ description: Upgrades Spring Boot dependencies from 3.* to 4.* based on https://
 # camel419.CamelSpringBootMigrationRecipe, so the 4.22 LTS aggregate runs it too, and UpgradeDependencyVersion never
 # downgrades. The latest aggregate moves on to its own Spring targets afterwards. The same goes for the Spring
 # Framework, Spring Security and Spring Batch migrations.
+# The version properties are raised with UpgradeMavenPropertyVersion, which never lowers them either: with
+# ChangePropertyValue, a project already on a newer Spring Boot line (the latest aggregate run again on a migrated
+# project) was moved back to the 4.22 LTS line, and the latest aggregate could not raise it again.
 recipeList:
   # Update Java version to 17 (minimum for Spring Boot 4)
   - org.apache.camel.upgrade.UpgradeToJava17
   - org.apache.camel.upgrade.JavaVersion17
   # Update Spring Boot version property
-  - org.openrewrite.maven.ChangePropertyValue:
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-boot.version
-      newValue: ${spring-boot-4.22-lts-version}
-  - org.openrewrite.maven.ChangePropertyValue:
+      newVersion: ${spring-boot-4.22-lts-version}
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-boot-version
-      newValue: ${spring-boot-4.22-lts-version}
+      newVersion: ${spring-boot-4.22-lts-version}
   # Update parent POM version
   - org.openrewrite.maven.ChangeParentPom:
       oldGroupId: org.springframework.boot

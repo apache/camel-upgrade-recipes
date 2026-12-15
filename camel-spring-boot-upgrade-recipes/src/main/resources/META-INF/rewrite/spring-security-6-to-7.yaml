@@ -22,12 +22,12 @@ displayName: Upgrade Spring Security from 6.* to 7.*
 description: Upgrades Spring Security dependencies from 6.* to 7.*.
 recipeList:
   # Update Spring Security version property
-  - org.openrewrite.maven.ChangePropertyValue:
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-security.version
-      newValue: ${spring-security-4.22-lts-version}
-  - org.openrewrite.maven.ChangePropertyValue:
+      newVersion: ${spring-security-4.22-lts-version}
+  - org.apache.camel.upgrade.customRecipes.UpgradeMavenPropertyVersion:
       key: spring-security-version
-      newValue: ${spring-security-4.22-lts-version}
+      newVersion: ${spring-security-4.22-lts-version}
   # Update Spring Security dependencies
   - org.openrewrite.maven.UpgradeDependencyVersion:
       groupId: org.springframework.security

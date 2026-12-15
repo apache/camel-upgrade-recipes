@@ -32,8 +32,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 /**
  * Guards the rule from RECIPE-CONVENTIONS.md that only the aggregates set the target Camel version:
  * {@code latest.yaml} and the {@code *LTS.yaml} files carry the {@code UpgradeDependencyVersion},
- * {@code UpgradePluginVersion}, {@code UpgradeParentVersion} and {@code ChangePropertyValue} entries
- * for the Camel coordinates. A version recipe ({@code 4.19.yaml}, {@code 4.22.1.yaml}, ...) is shared
+ * {@code UpgradePluginVersion}, {@code UpgradeParentVersion}, {@code ChangePropertyValue} and
+ * {@code customRecipes.UpgradeMavenPropertyVersion} entries for the Camel coordinates. A version recipe ({@code 4.19.yaml}, {@code 4.22.1.yaml}, ...) is shared
  * by every aggregate that includes it, and OpenRewrite's {@code UpgradeDependencyVersion} never
  * downgrades, so a bump inside a version recipe pins every chain to that version and an LTS
  * aggregate can no longer target its own line.
@@ -48,7 +48,8 @@ public abstract class AbstractTargetVersionOnlyInAggregatesTest {
     /** Build-time placeholders of the target versions, e.g. @camel-latest-version@ or @project.version@. */
     private static final Pattern VERSION_PLACEHOLDER = Pattern.compile("@(camel[\\w.-]*-version|project\\.version)@");
     private static final Pattern VERSION_RECIPE = Pattern.compile(
-            "^- org\\.openrewrite\\.maven\\.(UpgradeDependencyVersion|UpgradePluginVersion|UpgradeParentVersion|ChangePropertyValue):$");
+            "^- (org\\.openrewrite\\.maven\\.(UpgradeDependencyVersion|UpgradePluginVersion|UpgradeParentVersion|ChangePropertyValue)"
+            + "|org\\.apache\\.camel\\.upgrade\\.customRecipes\\.UpgradeMavenPropertyVersion):$");
     private static final Pattern CAMEL_GROUP_ID = Pattern.compile("^groupId:\\s*['\"]?\\*?(org\\.apache\\.)?camel");
     private static final Pattern CAMEL_VERSION_PROPERTY = Pattern.compile("^key:\\s*['\"]?camel[\\w.-]*version");
 
