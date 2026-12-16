@@ -197,6 +197,32 @@ public class CamelAPIsTest implements RewriteTest {
     }
 
     @Test
+    void fallbackConverterKeepsItsArguments() {
+        //language=java
+        rewriteRun(java(
+          """
+            import org.apache.camel.FallbackConverter;
+
+            public class Test {
+
+                @FallbackConverter(allowNull = true, canPromote = true)
+                void test() {
+                }
+            }
+            """,
+          """
+            import org.apache.camel.Converter;
+
+            public class Test {
+
+                @Converter(allowNull = true, fallbackCanPromote = true, fallback = true)
+                void test() {
+                }
+            }
+            """));
+    }
+
+    @Test
     void endpointInject() {
         //language=java
         rewriteRun(java(
@@ -322,12 +348,11 @@ public class CamelAPIsTest implements RewriteTest {
             }
             """,
           """
-            import org.apache.camel.Category;
             import org.apache.camel.Producer;
             import org.apache.camel.spi.UriEndpoint;
             import org.apache.camel.support.DefaultEndpoint;
 
-            @UriEndpoint(firstVersion = "2.0.0",category = {Category."test"/*unknown_value*/}, lenientProperties = true)
+            @UriEndpoint(firstVersion = "2.0.0",category = {"test"/*unknown_value*/}, lenientProperties = true)
             public class MicrometerEndpoint extends DefaultEndpoint {
                 public Producer createProducer() throws Exception {
                     return null;
@@ -339,7 +364,7 @@ public class CamelAPIsTest implements RewriteTest {
     @Test
     void asyncCallback() {
         //language=java
-        rewriteRun(spec -> spec.expectedCyclesThatMakeChanges(2), java(
+        rewriteRun(java(
           """
             import org.apache.camel.ProducerTemplate;
             import org.apache.camel.Exchange;
@@ -457,7 +482,7 @@ public class CamelAPIsTest implements RewriteTest {
     @Test
     void moreOccurrencesAdapt() {
         //language=java
-        rewriteRun(spec -> spec.expectedCyclesThatMakeChanges(2), java(
+        rewriteRun(java(
           """
             import org.apache.camel.CamelContext;
             import org.apache.camel.model.ModelCamelContext;
@@ -495,7 +520,7 @@ public class CamelAPIsTest implements RewriteTest {
     @Test
     void adaptStandalone() {
         //language=java
-        rewriteRun(spec -> spec.expectedCyclesThatMakeChanges(2), java(
+        rewriteRun(java(
           """
             import org.apache.camel.CamelContext;
             import org.apache.camel.model.ModelCamelContext;
@@ -951,7 +976,7 @@ public class CamelAPIsTest implements RewriteTest {
     @Test
     void threadPoolRejectedPolicy() {
         //language=java
-        rewriteRun(spec -> spec.expectedCyclesThatMakeChanges(2), java(
+        rewriteRun(java(
           """
             import org.apache.camel.util.concurrent.ThreadPoolRejectedPolicy;
 
@@ -989,7 +1014,7 @@ public class CamelAPIsTest implements RewriteTest {
     @Test
     void simpleBuilder() {
         //language=java
-        rewriteRun(spec -> spec.expectedCyclesThatMakeChanges(2), java(
+        rewriteRun(java(
           """
             import org.apache.camel.builder.SimpleBuilder;
             """,
@@ -1073,7 +1098,7 @@ public class CamelAPIsTest implements RewriteTest {
     @Test
     void testarchetypeCatalogAsXml() {
         //language=java
-        rewriteRun(spec -> spec.expectedCyclesThatMakeChanges(2), java(
+        rewriteRun(java(
           """
             import org.apache.camel.catalog.CamelCatalog;
 
@@ -1103,7 +1128,7 @@ public class CamelAPIsTest implements RewriteTest {
     @Test
     void mainListenerConfigureImpl() {
         //language=java
-        rewriteRun(spec -> spec.expectedCyclesThatMakeChanges(2), java(
+        rewriteRun(java(
           """
             import org.apache.camel.CamelContext;
             import org.apache.camel.main.MainListener;
@@ -1133,7 +1158,7 @@ public class CamelAPIsTest implements RewriteTest {
     @Test
     void dumpRoutes() {
         //language=java
-        rewriteRun(spec -> spec.expectedCyclesThatMakeChanges(2), java(
+        rewriteRun(java(
           """
             import org.apache.camel.CamelContext;
 

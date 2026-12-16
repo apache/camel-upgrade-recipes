@@ -49,7 +49,8 @@ public class Java412Recipes extends Recipe {
                 J.MethodInvocation mi = super.doVisitMethodInvocation(method, ctx);
 
                 if (getMethodMatcher(M_END_CHOICE).matches(mi, false)) {
-                    return mi.withName(mi.getName().withSimpleName("end().endChoice"));
+                    return RecipesUtil.withDeclaringType(RecipesUtil.insertCallBefore(mi, "end"),
+                            "org.apache.camel.model.ProcessorDefinition");
                 }
 
                 return mi;

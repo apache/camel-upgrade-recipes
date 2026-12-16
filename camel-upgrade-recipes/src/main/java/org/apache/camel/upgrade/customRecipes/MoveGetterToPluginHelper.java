@@ -18,12 +18,14 @@ package org.apache.camel.upgrade.customRecipes;
 
 import org.apache.camel.upgrade.AbstractCamelJavaVisitor;
 import org.apache.camel.upgrade.RecipesUtil;
+import org.jspecify.annotations.Nullable;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Option;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.AddImport;
 import org.openrewrite.java.JavaTemplate;
+import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 
 import java.util.regex.Pattern;
@@ -71,11 +73,11 @@ public class MoveGetterToPluginHelper extends Recipe {
                 if (getMethodMatcher(getOldMethodMatcher()).matches(mi, false)) {
                     if (mi.getSelect() instanceof J.MethodInvocation && getMethodMatcher(MATCHER_CONTEXT_GET_EXT)
                             .matches(((J.MethodInvocation) mi.getSelect()).getMethodType())) {
-                        J.MethodInvocation innerInvocation = (J.MethodInvocation) mi.getSelect();
                         mi = JavaTemplate.builder(getNewMethodFromContext())
                                 //.contextSensitive()
                                 .build()
-                                .apply(getCursor(), mi.getCoordinates().replace(), innerInvocation.getSelect());
+                                .apply(getCursor(), mi.getCoordinates().replace(),
+                                        contextOf((J.MethodInvocation) mi.getSelect()));
                         doAfterVisit(new AddImport<>("org.apache.camel.support.PluginHelper", null, false));
                     } else if (mi.getSelect().getType().isAssignableFrom(EXTERNAL_CONTEXT_TYPE)) {
                         mi = JavaTemplate.builder(getNewMethodFromExternalContextContext())
@@ -87,6 +89,16 @@ public class MoveGetterToPluginHelper extends Recipe {
                 }
 
                 return mi;
+            }
+
+            // CamelAPIsRecipe turns context.getExtension(..) into context.getCamelContextExtension().getContextPlugin(..)
+            private @Nullable Expression contextOf(J.MethodInvocation getExtension) {
+                Expression select = getExtension.getSelect();
+                if (select instanceof J.MethodInvocation &&
+                        "getCamelContextExtension".equals(((J.MethodInvocation) select).getSimpleName())) {
+                    return ((J.MethodInvocation) select).getSelect();
+                }
+                return select;
             }
 
             private String getOldMethodMatcher() {

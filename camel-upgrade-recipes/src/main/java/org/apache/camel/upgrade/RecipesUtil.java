@@ -28,7 +28,6 @@ import org.openrewrite.yaml.YamlIsoVisitor;
 import org.openrewrite.yaml.tree.Yaml;
 
 import java.util.*;
-import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -149,52 +148,58 @@ public class RecipesUtil {
 
     //---------------- annotations helpers
 
-    public static J.Annotation createAnnotation(
-            J.Annotation annotation, String name, Function<String, Boolean> argMatcher, String args) {
-
-        LinkedList<Expression> originalArguments
-                = annotation.getArguments() == null ? new LinkedList<>() : new LinkedList<>(annotation.getArguments());
-
-        String newArgName = args.replaceAll("=.*", "").trim();
-
-        //remove argument with the same name as the new one
-        if (argMatcher == null) {
-            originalArguments.add(new J.Empty(randomId(), Space.format(args), Markers.EMPTY));
-        } else {
-            for (ListIterator<Expression> iter = originalArguments.listIterator(); iter.hasNext();) {
-                Expression expr = iter.next();
-                if (argMatcher.apply(expr.toString().replaceAll("\\s", ""))) {
-                    iter.set(new J.Empty(randomId(), Space.format(args), Markers.EMPTY));
-                }
+    public static J.@Nullable Assignment findAnnotationArgument(J.Annotation annotation, String name) {
+        if (annotation.getArguments() == null) {
+            return null;
+        }
+        for (Expression argument : annotation.getArguments()) {
+            if (isAnnotationArgument(argument, name)) {
+                return (J.Assignment) argument;
             }
         }
-
-        //construct arguments for the new annotation
-        List<JRightPadded<Expression>> newArgs = new LinkedList<>();
-        for (Expression e : originalArguments) {
-            newArgs.add(new JRightPadded<>(e, Space.EMPTY, Markers.EMPTY));
-        }
-
-        J.Identifier newAnnotationIdentifier = new J.Identifier(
-                randomId(), annotation.getPrefix(), Markers.EMPTY,
-                Collections.emptyList(), name, JavaType.ShallowClass.build("java.lang.Object"), null);
-        JContainer<Expression> arguments = JContainer.build(
-                Space.EMPTY,
-                newArgs,
-                Markers.EMPTY);
-        return new J.Annotation(
-                UUID.randomUUID(), annotation.getPrefix(), Markers.EMPTY,
-                newAnnotationIdentifier, arguments);
+        return null;
     }
 
-    public static Optional<String> getValueOfArgs(List<Expression> expressions, String parameter) {
-        if (expressions == null || expressions.isEmpty()) {
-            return Optional.empty();
-        }
-        return expressions.stream()
-                .filter(e -> e.toString().replaceAll("\\s", "").startsWith(parameter + "="))
-                .map(e -> e.toString().replaceAll("\\s", "").replaceFirst(parameter + "=", ""))
-                .findFirst();
+    public static boolean isAnnotationArgument(Expression argument, String name) {
+        return argument instanceof J.Assignment &&
+               ((J.Assignment) argument).getVariable() instanceof J.Identifier &&
+               name.equals(((J.Identifier) ((J.Assignment) argument).getVariable()).getSimpleName());
+    }
+
+    public static J.Assignment createAnnotationArgument(Space prefix, String name, Expression value) {
+        return new J.Assignment(randomId(), prefix, Markers.EMPTY,
+                new J.Identifier(randomId(), Space.EMPTY, Markers.EMPTY, Collections.emptyList(), name, null, null),
+                new JLeftPadded<>(Space.SINGLE_SPACE, value.withPrefix(Space.SINGLE_SPACE), Markers.EMPTY),
+                null);
+    }
+
+    public static J.NewArray createArrayInitializer(Expression element, Space afterElement) {
+        return new J.NewArray(randomId(), Space.EMPTY, Markers.EMPTY, null, Collections.emptyList(),
+                JContainer.build(Space.EMPTY,
+                        Collections.singletonList(new JRightPadded<>(element, afterElement, Markers.EMPTY)),
+                        Markers.EMPTY),
+                null);
+    }
+
+    public static J.FieldAccess createConstantReference(String type, String constant) {
+        JavaType.ShallowClass owner = JavaType.ShallowClass.build(type);
+        // without a field type, the name reads as a fully qualified reference to the type, which AddImport shortens
+        JavaType.Variable field = new JavaType.Variable(null,
+                Flag.Public.getBitMask() | Flag.Static.getBitMask() | Flag.Final.getBitMask(),
+                constant, owner, owner, Collections.emptyList());
+        return new J.FieldAccess(randomId(), Space.EMPTY, Markers.EMPTY,
+                new J.Identifier(randomId(), Space.EMPTY, Markers.EMPTY, Collections.emptyList(),
+                        owner.getClassName(), owner, null),
+                new JLeftPadded<>(Space.EMPTY,
+                        new J.Identifier(randomId(), Space.EMPTY, Markers.EMPTY, Collections.emptyList(), constant,
+                                owner, field),
+                        Markers.EMPTY),
+                owner);
+    }
+
+    public static J.Literal createBooleanLiteral(boolean value) {
+        return new J.Literal(randomId(), Space.EMPTY, Markers.EMPTY, value, String.valueOf(value), null,
+                JavaType.Primitive.Boolean);
     }
 
     public static boolean methodInvocationAreArgumentEmpty(J.MethodInvocation mi) {
@@ -205,6 +210,15 @@ public class RecipesUtil {
 
     public static Comment createMultinlineComment(String text) {
         return new TextComment(true, text, null, Markers.EMPTY);
+    }
+
+    /// Puts a multiline comment in front of the element, unless one with the same text is already there, so that
+    /// a recipe running again returns the element unchanged.
+    public static <T extends J> T withMultilineComment(T element, String text) {
+        if (isCommentBeforeElement(element, text)) {
+            return element;
+        }
+        return element.withComments(Collections.singletonList(createMultinlineComment(text)));
     }
 
     public static Comment createComment(String text) {
@@ -234,6 +248,48 @@ public class RecipesUtil {
                 Markers.EMPTY,
                 RecipesUtil.createParentheses(type),
                 arg);
+    }
+
+    public static J.Parentheses<Expression> createParenthesizedExpression(Expression expression) {
+        return new J.Parentheses<>(Tree.randomId(), Space.EMPTY, Markers.EMPTY, padRight(expression));
+    }
+
+    //--------------- method invocation helpers --------------------------------
+
+    /// Turns `select.method(..)` into `select.call().method(..)`.
+    public static J.MethodInvocation insertCallBefore(J.MethodInvocation mi, String call) {
+        return insertCallBefore(mi, call, Collections.emptyList());
+    }
+
+    /// Turns `select.method(..)` into `select.call(arguments).method(..)`.
+    public static J.MethodInvocation insertCallBefore(J.MethodInvocation mi, String call, List<Expression> arguments) {
+        List<JRightPadded<Expression>> paddedArguments = new ArrayList<>(arguments.size());
+        for (Expression argument : arguments) {
+            paddedArguments.add(padRight(argument));
+        }
+        J.MethodInvocation inserted = new J.MethodInvocation(randomId(), Space.EMPTY, Markers.EMPTY,
+                mi.getPadding().getSelect(), null,
+                new J.Identifier(randomId(), Space.EMPTY, Markers.EMPTY, Collections.emptyList(), call, null, null),
+                JContainer.build(Space.EMPTY, paddedArguments, Markers.EMPTY), null);
+        return mi.getPadding().withSelect(padRight(inserted));
+    }
+
+    /// Turns `select.method(..)` into `select.call().newName(arguments)`.
+    public static J.MethodInvocation replaceWithCallChain(
+            J.MethodInvocation mi, String call, String newName, List<Expression> arguments) {
+        return insertCallBefore(mi, call)
+                .withName(mi.getName().withSimpleName(newName))
+                .withArguments(arguments);
+    }
+
+    /// Gives the invocation the type of the same method declared by `declaringType`, so that a matcher of the
+    /// method it replaced doesn't match it again.
+    public static J.MethodInvocation withDeclaringType(J.MethodInvocation mi, String declaringType) {
+        JavaType.Method type = mi.getMethodType();
+        if (type == null) {
+            return mi;
+        }
+        return mi.withName(mi.getName().withType(type.withDeclaringType(JavaType.ShallowClass.build(declaringType))));
     }
 
     // -------------------- other helper methods

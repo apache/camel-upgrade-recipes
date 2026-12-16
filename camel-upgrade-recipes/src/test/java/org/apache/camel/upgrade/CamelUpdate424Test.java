@@ -2271,11 +2271,7 @@ public class CamelUpdate424Test implements RewriteTest {
                                     }
                                 }
                                 """,
-                                // the argument imports are left unused, which still compiles
                                 """
-                                import java.util.List;
-                                import java.util.Map;
-
                                 import org.apache.camel.Exchange;
 
                                 public class AuditStep {
