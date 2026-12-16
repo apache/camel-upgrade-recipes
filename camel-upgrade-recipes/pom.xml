@@ -159,6 +159,10 @@
                     </includes>
                     <forkCount>2C</forkCount>
                     <reuseForks>true</reuseForks>
+                    <systemPropertyVariables>
+                        <!-- the rewrite-maven-plugin managed by rewrite-recipe-bom, copied by maven-dependency-plugin -->
+                        <camel.upgrade.test.rewriteMavenPluginJar>${project.build.directory}/rewrite-maven-plugin/rewrite-maven-plugin.jar</camel.upgrade.test.rewriteMavenPluginJar>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
 
@@ -168,6 +172,28 @@
                 <artifactId>maven-dependency-plugin</artifactId>
                 <version>3.1.1</version>
                 <executions>
+                    <execution>
+                        <!-- the rewrite-maven-plugin of the version managed by rewrite-recipe-bom (no version here),
+                             outside of the test classpath, for RewriteMavenPluginVersionTest -->
+                        <id>copy-rewrite-maven-plugin</id>
+                        <phase>process-test-resources</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipTests}</skip>
+                            <overWriteReleases>true</overWriteReleases>
+                            <overWriteSnapshots>true</overWriteSnapshots>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>org.openrewrite.maven</groupId>
+                                    <artifactId>rewrite-maven-plugin</artifactId>
+                                    <outputDirectory>${project.build.directory}/rewrite-maven-plugin</outputDirectory>
+                                    <destFileName>rewrite-maven-plugin.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
                     <execution>
                         <phase>process-test-resources</phase>
                         <goals>
