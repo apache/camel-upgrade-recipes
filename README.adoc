@@ -107,16 +107,33 @@ After changing a `spring-boot-*version` property, run `mvn -f camel-spring-boot-
 
 NOTE: The `camel-latest-version` property is automatically verified by the test suite (`LatestCamelVersionTest`) to match the highest version recipe file. If you add a new version recipe (e.g., `4.21.yaml`), the test will fail until you update the property.
 
+Before the first release, set up:
+
+* A GPG signing key that is in https://downloads.apache.org/camel/KEYS[the Camel `KEYS`] and in the `KEYS` of this repository, and that is published on a keyserver Nexus checks, such as https://keys.openpgp.org[keys.openpgp.org].
+Without it, closing the staging repository fails with "Signature Validation: No public key".
+If you have more than one secret key, set the signing key as `default-key` in `~/.gnupg/gpg.conf`, and run `export GPG_TTY=$(tty)` so that gpg can ask for the passphrase.
+* A `<server>` with the id `apache.releases.https` and your ASF credentials in `~/.m2/settings.xml`: `release:perform` uses it to deploy to the staging repository.
+* `wget`, `svn` and `sha512sum` on the `PATH`, for `upload-source.sh`.
+
 Check that everything is alright and run:
 
 ```bash
 ./mvnw release:prepare -Prelease \
   -DreleaseVersion=<CAMEL_UPGRADE_RECIPES_RELEASE_VERSION> \
-  -DdevelopmentVersion=<next_snapshot> \
-  -Dtag=<CAMEL_UPGRADE_RECIPES_RELEASE_VERSION>
-  -Dusername=<asf_username>
+  -DdevelopmentVersion=<NEXT_MINOR_VERSION>-SNAPSHOT \
+  -Dtag=<CAMEL_UPGRADE_RECIPES_RELEASE_VERSION> \
+  -Dusername=<asf_username> \
   -Dpassword=<asf_password>
 ```
+
+Pass all three versions.
+Without `-Dtag` the tag is `camel-parent-upgrade-recipes-<version>`, while the existing tags and `upload-source.sh` use the plain version.
+Without `-DdevelopmentVersion` the next version is a micro bump, such as `4.24.1-SNAPSHOT` after `4.24.0`, instead of the next minor, `4.25.0-SNAPSHOT`.
+
+The plugin pushes the release commits and the tag to the `developerConnection` of the root `pom.xml`, the https URL on gitbox, not to your `origin` remote: that is what the ASF username and password are for.
+
+If `release:prepare` fails, run `./mvnw release:rollback` before trying again.
+When it succeeds, check that `<scm><tag>` in the root `pom.xml` is `HEAD` again.
 
 Then perform the release:
 
@@ -136,6 +153,8 @@ cd release-utils/scripts/
 ```
 
 You'll be requested to insert the password to unlock the secret key to sign the artifacts and after uploading to nexus dev repository.
+
+If `upload-source.sh` fails, delete the `release-utils/scripts/<version>` directory it created before running it again.
 
 You could verify the result at the following URL:
 
