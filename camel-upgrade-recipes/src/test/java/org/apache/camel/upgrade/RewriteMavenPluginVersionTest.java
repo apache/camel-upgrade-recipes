@@ -62,9 +62,12 @@ class RewriteMavenPluginVersionTest {
 
     private static String managedPluginVersion() throws Exception {
         String file = System.getProperty("camel.upgrade.test.rewriteMavenPluginJar");
-        assertNotNull(file, "camel.upgrade.test.rewriteMavenPluginJar is set by the surefire configuration");
+        assertNotNull(file, "camel.upgrade.test.rewriteMavenPluginJar is not set: run the test with Maven, "
+                + "for example mvn test -pl camel-upgrade-recipes -Dtest=RewriteMavenPluginVersionTest, as the surefire "
+                + "configuration sets it");
         Path plugin = Paths.get(file);
-        assertTrue(Files.isRegularFile(plugin), "maven-dependency-plugin copies the rewrite-maven-plugin to " + plugin);
+        assertTrue(Files.isRegularFile(plugin), "Run mvn process-test-resources first, without -DskipTests: "
+                + "maven-dependency-plugin copies the rewrite-maven-plugin to " + plugin);
 
         try (JarFile jar = new JarFile(plugin.toFile())) {
             ZipEntry entry = jar.getEntry(PLUGIN_POM_PROPERTIES);
