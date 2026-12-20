@@ -1,5 +1,11 @@
 = Camel Upgrade Recipes - Release notes
 
+== 4.25.0
+
+=== Compatible rewrite-maven-plugin version
+
+The `versions.properties` at the root of the `camel-upgrade-recipes` jar has a new entry, `rewrite-maven-plugin.version`: the version of `org.openrewrite.maven:rewrite-maven-plugin` that the recipes of this release run with (https://issues.apache.org/jira/browse/CAMEL-28382[CAMEL-28382]). `camel update run` reads it, for the Spring Boot recipes too. A Camel CLI older than 4.25.0, 4.22.4 or 4.18.7 does not read it: run these recipes with `camel update run 4.25.0 --open-rewrite-version=6.46.1`.
+
 == 4.24.0
 
 === Summary

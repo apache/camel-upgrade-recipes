@@ -123,6 +123,9 @@
 
         <!-- Should be aligned to quarkus-updates - https://github.com/quarkusio/quarkus-updates/blob/main/pom.xml#L64 -->
         <rewrite-recipe-bom.version>3.37.0</rewrite-recipe-bom.version>
+        <!-- The rewrite-maven-plugin version managed by rewrite-recipe-bom (checked by RewriteMavenPluginVersionTest).
+             Published as rewrite-maven-plugin.version in versions.properties: camel update run runs the recipes with it -->
+        <rewrite-maven-plugin.version>6.46.1</rewrite-maven-plugin.version>
 
         <slf4j.version>1.7.36</slf4j.version>
 
@@ -191,7 +194,7 @@
                     <plugin>
                         <groupId>org.openrewrite.maven</groupId>
                         <artifactId>rewrite-maven-plugin</artifactId>
-                        <version>6.46.1</version>
+                        <version>${rewrite-maven-plugin.version}</version>
                         <configuration>
                             <activeRecipes>
                                 <recipe>org.apache.camel.upgrade.internal.OpenRewriteRecipeBestPractices</recipe>
